@@ -217,6 +217,20 @@ function updateAIStats() {
   const value = 'Level ' + level + ' · ' + ai.xp + ' XP · ' + ai.coins + ' Münzen\n' +
     (names[ai.mode] || names.balanced) + ' · ' + state + ' · Akku ' + Math.round(ai.energy) + '% · ' + zones + ' Gebiete';
   if (ui.aiStats.textContent !== value) ui.aiStats.textContent = value;
+
+  const itemCount = document.getElementById('worldItemCount');
+  if (itemCount) itemCount.textContent = 'Items auf der Insel: ' + items.size + ' / ' + MAX_ITEMS;
+  const missionStatus = getAIMissionStatus();
+  const missionTitle = document.getElementById('missionTitle');
+  const missionText = document.getElementById('missionText');
+  const missionFill = document.getElementById('missionFill');
+  const missionProgress = document.getElementById('missionProgress');
+  const missionCompleted = document.getElementById('missionCompleted');
+  if (missionTitle) missionTitle.textContent = missionStatus.mission.title;
+  if (missionText) missionText.textContent = missionStatus.mission.description + ' · Belohnung: +' + missionStatus.mission.rewardXP + ' XP, +' + missionStatus.mission.rewardCoins + ' Münzen';
+  if (missionFill) missionFill.style.width = missionStatus.percent + '%';
+  if (missionProgress) missionProgress.textContent = missionStatus.progress + ' / ' + missionStatus.target;
+  if (missionCompleted) missionCompleted.textContent = ai.missionCompleted + ' erledigt';
 }
 
 /* ===================== Hauptschleifen ===================== */
@@ -229,6 +243,7 @@ function advanceSimulation() {
   while (elapsed > 0.0001) {
     const step = Math.min(elapsed, 1 / 30);
     updateAI(step);
+    tickWorldItemSpawns(step);
     elapsed -= step;
   }
 }
@@ -329,6 +344,7 @@ function frame() {
   renderer.render(scene, camera);
 }
 
+if (isAuthority()) seedStarterItems();
 renderPlayerList();
 updateNetButtons();
 startTicker();
