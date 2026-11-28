@@ -5,8 +5,8 @@
 'use strict';
 
 /* ===================== Konstanten ===================== */
-const ISLAND_R = 90;
-const WALK_R = 86.5;
+const ISLAND_R = 150;
+const WALK_R = 146.5;
 const AI_R = 0.6;
 const POND = { x: 13, z: -4, r: 7 };
 const BRIDGE = { half: 9, deck: 1.1, height: 1.1 };
@@ -56,7 +56,7 @@ const canvas = renderer.domElement;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9ed8f5);
-scene.fog = new THREE.FogExp2(0x9ed8f5, 0.0036);
+scene.fog = new THREE.FogExp2(0x9ed8f5, 0.0028);
 
 const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 600);
 camera.position.set(0, 20, 34);
@@ -70,10 +70,10 @@ const sun = new THREE.DirectionalLight(0xffe2b0, 1.05);
 sun.position.set(35, 55, 25);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
-sun.shadow.camera.left = -48;
-sun.shadow.camera.right = 48;
-sun.shadow.camera.top = 48;
-sun.shadow.camera.bottom = -48;
+sun.shadow.camera.left = -128;
+sun.shadow.camera.right = 128;
+sun.shadow.camera.top = 128;
+sun.shadow.camera.bottom = -128;
 sun.shadow.camera.near = 1;
 sun.shadow.camera.far = 150;
 sun.shadow.bias = -0.0006;
@@ -118,7 +118,7 @@ placeSurfaces.push(grass);
 mesh(new THREE.CylinderGeometry(ISLAND_R + 0.4, ISLAND_R + 3.5, 1.2, 56), mat(0xe8d08a), 0, -1.45, 0);
 mesh(new THREE.CylinderGeometry(ISLAND_R + 3, ISLAND_R - 12, 8, 36), mat(0x8a6a4b), 0, -6, 0);
 
-for (let i = 0; i < 900; i++) {
+for (let i = 0; i < 2500; i++) {
   const a = worldRng() * Math.PI * 2;
   const r = Math.sqrt(worldRng()) * (ISLAND_R - 1.5);
   const x = Math.cos(a) * r, z = Math.sin(a) * r;
@@ -459,6 +459,64 @@ const observatory = new THREE.Group();
   scene.add(centerLight);
 })();
 
+/* Vier neue Randregionen erweitern die Erkundung auf der großen Insel. */
+const OUTER_LANDMARKS = [
+  { id: 'frostCove', name: 'Frostbucht', x: -102, z: -88, color: '#91efff' },
+  { id: 'windCliffs', name: 'Windklippen', x: 104, z: -89, color: '#c4d2df' },
+  { id: 'shipwreck', name: 'Schiffswrack', x: 112, z: 70, color: '#d8a36e' },
+  { id: 'sandDunes', name: 'Dünenfeld', x: -32, z: 125, color: '#edcf8b' }
+];
+
+(function buildOuterRegions() {
+  const frost = OUTER_LANDMARKS[0];
+  const iceLake = new THREE.Mesh(new THREE.CircleGeometry(8.2, 40),
+    new THREE.MeshStandardMaterial({ color: 0x66cce9, emissive: 0x123f59, roughness: 0.22, metalness: 0.16 }));
+  iceLake.rotation.x = -Math.PI / 2;
+  iceLake.position.set(frost.x, 0.045, frost.z);
+  scene.add(iceLake);
+  const iceRim = mesh(new THREE.TorusGeometry(8.45, 0.38, 8, 48),
+    mat(0x9deeff, 0x3c9fc5), frost.x, 0.12, frost.z);
+  iceRim.rotation.x = Math.PI / 2;
+  [[-5,-2,3.2],[1,-5,4.2],[5,1,3.3],[-2,5,2.8]].forEach((p, i) => {
+    const crystal = mesh(coneG(0.9, p[2], 6), mat(i % 2 ? 0x8beaff : 0xb5f5ff, 0x3aa9d0),
+      frost.x + p[0], p[2] / 2, frost.z + p[1]);
+    crystal.rotation.z = (i - 1.5) * 0.08;
+    addObstacle(frost.x + p[0], frost.z + p[1], 0.95);
+  });
+
+  const cliffs = OUTER_LANDMARKS[1];
+  [[-5,-2],[0,-4],[5,1],[2,5],[-5,5]].forEach((p, i) => {
+    const rock = mesh(rockG(2.1 + (i % 3) * 0.45), mat(i % 2 ? 0x737d87 : 0x929aa2),
+      cliffs.x + p[0], 1.25, cliffs.z + p[1]);
+    rock.scale.y = 1.35 + (i % 2) * 0.3;
+    rock.rotation.y = i * 0.72;
+    addObstacle(cliffs.x + p[0], cliffs.z + p[1], 1.9);
+  });
+
+  const wreck = OUTER_LANDMARKS[2];
+  const ship = new THREE.Group();
+  ship.position.set(wreck.x, 0, wreck.z);
+  ship.rotation.y = -0.42;
+  scene.add(ship);
+  mesh(boxG(13, 0.55, 3.5), mat(0x68462e), 0, 0.52, 0, ship);
+  mesh(boxG(10, 0.45, 0.42), mat(0x98633d), 0, 1.05, -1.72, ship);
+  mesh(boxG(10, 0.45, 0.42), mat(0x98633d), 0, 1.05, 1.72, ship);
+  mesh(boxG(0.45, 6.2, 0.45), mat(0x75502f), -1.8, 3.2, 0, ship);
+  const sail = mesh(boxG(0.12, 3.2, 2.4), mat(0xc9b58e), -1.72, 4.0, 0, ship);
+  sail.rotation.y = Math.PI / 2;
+  addObstacle(wreck.x, wreck.z, 6.2);
+  addObstacle(wreck.x - 4.4, wreck.z + 1.8, 1.1);
+  addObstacle(wreck.x + 4.4, wreck.z - 1.8, 1.1);
+
+  const dunes = OUTER_LANDMARKS[3];
+  [[-7,-3,8],[3,-5,10],[7,5,7]].forEach((p, i) => {
+    const dune = mesh(coneG(p[2], 3.2 + (i % 2) * 0.8, 9),
+      mat(i % 2 ? 0xd7bd7d : 0xe7d49b), dunes.x + p[0], 1.35, dunes.z + p[1]);
+    dune.rotation.y = i * 0.9;
+    addObstacle(dunes.x + p[0], dunes.z + p[1], p[2] * 0.42);
+  });
+})();
+
 /* Bäume und Felsen */
 function spotIsFree(x, z, r) {
   if (Math.hypot(x, z) < 7) return false;
@@ -480,7 +538,7 @@ function scatter(count, radius, build) {
     made++;
   }
 }
-scatter(92, 0.7, (x, z) => {
+scatter(210, 0.7, (x, z) => {
   const tree = new THREE.Group();
   tree.position.set(x, 0, z);
   const s = 0.8 + worldRng() * 0.6;
@@ -497,7 +555,7 @@ scatter(92, 0.7, (x, z) => {
   }
   scene.add(tree);
 });
-scatter(44, 1.1, (x, z) => {
+scatter(105, 1.1, (x, z) => {
   const rock = mesh(rockG(1.1), mat(worldRng() > 0.5 ? 0x8c9096 : 0x777d85), x, 0.45, z);
   rock.scale.set(0.8 + worldRng() * 0.25, 0.6 + worldRng() * 0.4, 0.8 + worldRng() * 0.25);
   rock.rotation.y = worldRng() * 3;
