@@ -29,8 +29,15 @@
   </div>
   <button id="leaveBtn" class="wide" disabled>Trennen</button>
   <div id="status">Lokal</div>
+  <div id="netQuality" class="net-quality">Einzelspieler · kein Ping</div>
   <h2>Spieler</h2>
   <ul id="playerList"></ul>
+  <h2>Raum-Chat</h2>
+  <div id="chatLog" class="chat-log" aria-live="polite"></div>
+  <form id="chatForm" class="chat-form">
+    <input id="chatInput" maxlength="160" placeholder="Nachricht schreiben …" autocomplete="off">
+    <button type="submit">Senden</button>
+  </form>
 </div>
 
 <div id="gamePanel" class="panel">
@@ -53,12 +60,14 @@
     <button data-item="crate">📦 Holzkiste</button>
     <button data-item="coin" class="active">🪙 Goldmünze</button>
     <button data-item="beacon">🔷 Signal-Beacon</button>
+    <button data-item="energy">🟢 Energie-Kristall</button>
   </div>
   <h2>KI-Gehirn</h2>
   <select id="aiMode" aria-label="KI-Modus">
     <option value="balanced">Ausgeglichen</option>
     <option value="explorer">Entdecker</option>
     <option value="collector">Sammler</option>
+    <option value="curious">Neugierig</option>
   </select>
   <button id="pauseAIBtn" class="wide">KI pausieren</button>
   <div id="aiStats" class="ai-stats">Level 1 · 0 XP · 0 Münzen</div>
@@ -70,7 +79,7 @@
   </div>
 </div>
 
-<div id="help">Linksklick: platzieren · Rechte Maustaste halten: umschauen · WASD/Pfeile: fliegen · Leertaste/Shift: hoch/runter · R: Kamera · H: HUD</div>
+<div id="help">Linksklick: platzieren · Rechte Maustaste halten: umschauen · WASD/Pfeile: fliegen · Leertaste/Shift: hoch/runter · Enter: Chat · R: Kamera · H: HUD</div>
 <div id="toast"></div>
 <canvas id="miniMap" width="220" height="220" aria-label="Minikarte der Insel"></canvas>
 <button id="hudToggle">HUD</button>
