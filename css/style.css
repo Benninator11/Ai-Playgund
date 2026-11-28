@@ -81,10 +81,11 @@ select option { background: #17283d; color: #fff; }
 #miniMap {
   position: fixed;
   z-index: 2;
-  right: 14px;
-  bottom: 14px;
-  width: 174px;
-  height: 174px;
+  left: 14px;
+  right: auto;
+  bottom: 56px;
+  width: 156px;
+  height: 156px;
   border: 1px solid rgba(255,255,255,.35);
   border-radius: 50%;
   background: rgba(9,24,39,.7);
@@ -93,7 +94,7 @@ select option { background: #17283d; color: #fff; }
 }
 body.nohud #miniMap { display: none; }
 @media (max-width: 700px) {
-  #miniMap { width: 112px; height: 112px; right: 7px; bottom: 7px; }
+  #miniMap { width: 112px; height: 112px; left: 7px; right: auto; bottom: 7px; }
 }
 
 
@@ -262,7 +263,8 @@ body.nohud #miniMap { display: none; }
   #miniMap {
     width: 82px;
     height: 82px;
-    right: 12px;
+    left: 12px;
+    right: auto;
     bottom: calc(164px + env(safe-area-inset-bottom));
   }
   #hudToggle {
@@ -279,7 +281,7 @@ body.nohud #miniMap { display: none; }
   .touch-stick { --stick-size: clamp(96px, 20vh, 118px); bottom: calc(10px + env(safe-area-inset-bottom)); }
   .touch-vertical { bottom: calc(24px + env(safe-area-inset-bottom)); }
   .touch-hint { bottom: calc(134px + env(safe-area-inset-bottom)); }
-  #miniMap { width: 70px; height: 70px; bottom: calc(140px + env(safe-area-inset-bottom)); }
+  #miniMap { width: 70px; height: 70px; left: 12px; right: auto; bottom: calc(140px + env(safe-area-inset-bottom)); }
   #netPanel, #gamePanel { max-height: 72vh; max-height: min(72dvh, 620px); }
 }
 
