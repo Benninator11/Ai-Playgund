@@ -52,16 +52,27 @@
     <button data-item="campfire">🔥 Lagerfeuer</button>
     <button data-item="crate">📦 Holzkiste</button>
     <button data-item="coin" class="active">🪙 Goldmünze</button>
+    <button data-item="beacon">🔷 Signal-Beacon</button>
   </div>
+  <h2>KI-Gehirn</h2>
+  <select id="aiMode" aria-label="KI-Modus">
+    <option value="balanced">Ausgeglichen</option>
+    <option value="explorer">Entdecker</option>
+    <option value="collector">Sammler</option>
+  </select>
+  <button id="pauseAIBtn" class="wide">KI pausieren</button>
+  <div id="aiStats" class="ai-stats">Level 1 · 0 XP · 0 Münzen</div>
   <h2>Verwaltung</h2>
   <div class="grid">
     <button id="resetBtn">KI Reset</button>
     <button id="clearBtn">Map leeren</button>
+    <button id="cameraResetBtn" class="wide">Kamera zentrieren (R)</button>
   </div>
 </div>
 
-<div id="help">Linksklick: platzieren · Rechte Maustaste halten: umschauen · WASD/Pfeile: fliegen · Leertaste/Shift: hoch/runter · H: HUD</div>
+<div id="help">Linksklick: platzieren · Rechte Maustaste halten: umschauen · WASD/Pfeile: fliegen · Leertaste/Shift: hoch/runter · R: Kamera · H: HUD</div>
 <div id="toast"></div>
+<canvas id="miniMap" width="220" height="220" aria-label="Minikarte der Insel"></canvas>
 <button id="hudToggle">HUD</button>
 <div id="fatal"></div>
 
