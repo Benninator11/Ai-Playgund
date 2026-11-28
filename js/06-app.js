@@ -76,6 +76,9 @@ function updateDayNight(time) {
   scene.fog.color.copy(currentSky);
   sun.color.lerpColors(nightSunColor, daySunColor, daylight);
   lighthouseBeacon.rotation.y = time * 0.75;
+  volcanoBeacon.rotation.y = time * 0.32;
+  observatory.rotation.y = -time * 0.22;
+  observatory.children.forEach(child => { if (child.userData.baseY !== undefined) child.position.y = child.userData.baseY + Math.sin(time * 2.4) * 0.25; });
 }
 
 /* ===================== Minikarte ===================== */
@@ -111,7 +114,7 @@ function drawMiniMap(dt) {
   ctx.arc(pond.x, pond.y, POND.r * scale, 0, Math.PI * 2);
   ctx.fillStyle = '#43bde7';
   ctx.fill();
-  [[42,20,'#f4e3b0'],[-38,33,'#79efff'],[RUIN.x,RUIN.z,'#c6c1b2']].forEach(([x,z,color]) => {
+  [[42,20,'#f4e3b0'],[-38,33,'#79efff'],[RUIN.x,RUIN.z,'#c6c1b2'],[24,68,'#ff8150'],[-61,-50,'#b4dff5']].forEach(([x,z,color]) => {
     const p = point(x,z);
     ctx.beginPath(); ctx.arc(p.x,p.y,Math.max(2,size*.018),0,Math.PI*2);
     ctx.fillStyle=color; ctx.fill();
@@ -120,7 +123,7 @@ function drawMiniMap(dt) {
     const p = point(item.x,item.z);
     ctx.beginPath();
     ctx.arc(p.x,p.y,item.type === 'beacon' ? size*.024 : size*.014,0,Math.PI*2);
-    ctx.fillStyle = item.type === 'coin' ? '#ffd34f' : item.type === 'beacon' ? '#78f5ff' : '#f5a66b';
+    ctx.fillStyle = item.type === 'coin' ? '#ffd34f' : item.type === 'beacon' ? '#78f5ff' : item.type === 'energy' ? '#73ffc5' : '#f5a66b';
     ctx.fill();
   });
   if (ai.path && ai.path.length) {
@@ -166,11 +169,11 @@ function drawMiniMap(dt) {
 function updateAIStats() {
   if (!ui.aiStats) return;
   const level = Math.floor(ai.xp / 25) + 1;
-  const names = { balanced: 'Ausgeglichen', explorer: 'Entdecker', collector: 'Sammler' };
-  const state = ai.paused ? 'Pausiert' : ai.moving ? 'Unterwegs' : 'Beobachtet';
+  const names = { balanced: 'Ausgeglichen', explorer: 'Entdecker', collector: 'Sammler', curious: 'Neugierig' };
+  const state = ai.paused ? 'Pausiert' : ai.state === 'rest' ? 'Lädt auf' : ai.moving ? 'Unterwegs' : 'Beobachtet';
   const zones = net.mode === 'client' ? ai.zoneCount : ai.visitedZones.size;
   const value = 'Level ' + level + ' · ' + ai.xp + ' XP · ' + ai.coins + ' Münzen\n' +
-    (names[ai.mode] || names.balanced) + ' · ' + state + ' · ' + zones + ' Gebiete';
+    (names[ai.mode] || names.balanced) + ' · ' + state + ' · Akku ' + Math.round(ai.energy) + '% · ' + zones + ' Gebiete';
   if (ui.aiStats.textContent !== value) ui.aiStats.textContent = value;
 }
 
