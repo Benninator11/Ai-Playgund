@@ -206,7 +206,11 @@ function updateAIStats() {
   }
   const level = Math.floor(ai.xp / 25) + 1;
   const names = { balanced: 'Ausgeglichen', explorer: 'Entdecker', collector: 'Sammler', curious: 'Neugierig' };
-  const state = ai.paused ? 'Pausiert' : ai.state === 'rest' ? 'Lädt auf' : ai.moving ? 'Unterwegs' : 'Beobachtet';
+  const currentBuilding = AI_BUILDINGS.find(building => building.id === ai.currentBuildingId);
+  const isTouringBuilding = ['approachBuilding', 'insideBuilding', 'exitBuilding'].includes(ai.state);
+  const state = ai.paused ? 'Pausiert' :
+    isTouringBuilding && currentBuilding ? (ai.state === 'insideBuilding' ? 'In ' : 'Besucht ') + currentBuilding.name :
+    ai.state === 'rest' ? 'Lädt auf' : ai.moving ? 'Unterwegs' : 'Beobachtet';
   const zones = net.mode === 'client' ? ai.zoneCount : ai.visitedZones.size;
   const value = 'Level ' + level + ' · ' + ai.xp + ' XP · ' + ai.coins + ' Münzen\n' +
     (names[ai.mode] || names.balanced) + ' · ' + state + ' · Akku ' + Math.round(ai.energy) + '% · ' + zones + ' Gebiete';
