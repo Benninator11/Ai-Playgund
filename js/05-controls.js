@@ -9,6 +9,21 @@ function requestEquipment(value) {
   if (isAuthority()) setEquipment(value);
   else if (net.mode === 'client') safeSend(net.hostConn, { type: 'SET_EQUIPMENT', equipment: value });
 }
+function requestAIMode(mode) {
+  if (isAuthority()) setAIMode(mode);
+  else if (net.mode === 'client') safeSend(net.hostConn, { type: 'SET_AI_MODE', mode: mode });
+}
+function requestAIPause() {
+  if (isAuthority()) setAIPaused(!ai.paused);
+  else if (net.mode === 'client') safeSend(net.hostConn, { type: 'TOGGLE_AI_PAUSE' });
+}
+function resetCamera() {
+  setCameraMode('free');
+  camera.position.set(0, 29, 52);
+  yaw = 0;
+  pitch = -0.48;
+  camera.rotation.set(pitch, yaw, 0, 'YXZ');
+}
 function requestReset() {
   if (isAuthority()) resetAI();
   else if (net.mode === 'client') safeSend(net.hostConn, { type: 'RESET_AI' });
@@ -72,9 +87,9 @@ function updateCamera(dt) {
     -Math.cos(yaw) * forward - Math.sin(yaw) * right);
   if (move.lengthSq() > 1) move.normalize();
   camera.position.addScaledVector(move, 18 * dt);
-  camera.position.x = clamp(camera.position.x, -120, 120);
-  camera.position.z = clamp(camera.position.z, -120, 120);
-  camera.position.y = clamp(camera.position.y + up * 14 * dt, 1.8, 90);
+  camera.position.x = clamp(camera.position.x, -170, 170);
+  camera.position.z = clamp(camera.position.z, -170, 170);
+  camera.position.y = clamp(camera.position.y + up * 16 * dt, 1.8, 120);
   camera.rotation.set(pitch, yaw, 0, 'YXZ');
 }
 
@@ -88,6 +103,8 @@ window.addEventListener('keydown', e => {
     keys.add(e.code);
   } else if (e.code === 'KeyH' && !e.repeat) {
     document.body.classList.toggle('nohud');
+  } else if (e.code === 'KeyR' && !e.repeat) {
+    resetCamera();
   }
 });
 window.addEventListener('keyup', e => keys.delete(e.code));
@@ -158,6 +175,9 @@ document.querySelectorAll('[data-item]').forEach(b => b.addEventListener('click'
 }));
 $('resetBtn').addEventListener('click', requestReset);
 $('clearBtn').addEventListener('click', requestClear);
+$('aiMode').addEventListener('change', () => requestAIMode(ui.aiMode.value));
+$('pauseAIBtn').addEventListener('click', requestAIPause);
+$('cameraResetBtn').addEventListener('click', resetCamera);
 $('hudToggle').addEventListener('click', () => document.body.classList.toggle('nohud'));
 /* Fokus nach Klick lösen, damit die Leertaste keinen Button erneut auslöst */
 document.querySelectorAll('button').forEach(b => b.addEventListener('click', () => b.blur()));
