@@ -292,7 +292,7 @@ const volcanoBeacon = new THREE.Group();
   lava.position.set(x, 14.65, z);
   scene.add(lava);
   const glow = new THREE.PointLight(0xff5b22, 2.2, 30, 2);
-  glow.position.set(x, 17, z);
+  glow.position.set(0, 1, 0);
   volcanoBeacon.add(glow);
   volcanoBeacon.position.set(x, 16, z);
   mesh(sphereG(0.55, 14, 10), mat(0xffd18a, 0xff5a18), 0, 0, 0, volcanoBeacon);
