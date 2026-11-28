@@ -5,7 +5,7 @@ import path from 'node:path';
 const read = p => fs.readFileSync(path.resolve(p), 'utf8');
 const paths = [
   'js/01-world.js', 'js/02-entities.js', 'js/03-ai.js',
-  'js/04-multiplayer.js', 'js/05-controls.js', 'js/06-app.js'
+  'js/04-multiplayer.js', 'js/05-controls.js', 'js/07-social-ai.js', 'js/06-app.js'
 ];
 const source = Object.fromEntries(paths.map(p => [p, read(p)]));
 const combined = paths.map(p => source[p]).join('\n');
@@ -127,10 +127,28 @@ round('4/4 – Zielprioritäten und Kartengrenzen', () => {
   assert.match(aiCode, /function tickIslandEvent\(dt\)/);
   assert.match(aiCode, /function recordIslandEventProgress/);
   assert.match(aiCode, /function recordItemCollected/);
+  assert.match(aiCode, /objective: 'social'/);
+  assert.match(aiCode, /recordLongPlayProgress\('events', 1\)/);
+  assert.match(aiCode, /recordLongPlayProgress\('rareFinds', 1\)/);
   assert.match(appCodeForTests, /tickIslandEvent\(step\)/);
   assert.match(appCodeForTests, /islandEventHud/);
   assert.match(multiplayerCodeForTests, /islandEvent: getIslandEventSnapshot\(\)/);
   assert.match(multiplayerCodeForTests, /setRemoteIslandEvent\(data\.islandEvent\)/);
+  const social = source['js/07-social-ai.js'];
+  assert.match(social, /const SOCIAL_AI_PROFILES = \[/);
+  assert.match(social, /function tickSocialAIs\(dt\)/);
+  assert.match(social, /function createSocialMeeting\(/);
+  assert.match(social, /function finishSocialMeeting\(/);
+  assert.match(social, /function recordLongPlayProgress\(/);
+  assert.match(social, /function getSocialAISnapshot\(/);
+  assert.match(social, /function setRemoteSocialAIS\(/);
+  assert.match(social, /function getLongPlayStatus\(/);
+  assert.match(multiplayerCodeForTests, /socialAIs: getSocialAISnapshot\(\)/);
+  assert.match(multiplayerCodeForTests, /setRemoteSocialAIS\(data\.socialAIs\)/);
+  assert.match(appCodeForTests, /animateSocialAIs\(elapsedTime, dt\)/);
+  assert.match(appCodeForTests, /tickSocialAIs\(step\)/);
+  assert.match(htmlForItemTests, /id="socialAIHeading"/);
+  assert.match(htmlForItemTests, /id="longPlayRank"/);
   assert.match(htmlForItemTests, /id="islandEventHud"/);
   assert.match(appCodeForTests, /seedStarterItems\(\)/);
   assert.match(appCodeForTests, /tickWorldItemSpawns\(step\)/);
