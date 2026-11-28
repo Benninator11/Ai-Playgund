@@ -48,3 +48,46 @@
     #netPanel { left: 4px; top: 4px; } #gamePanel { right: 4px; top: 4px; }
     #help { display: none; }
   }
+
+
+/* AI Playground – expanded HUD */
+select {
+  width: 100%;
+  margin-top: 2px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid rgba(255,255,255,.24);
+  background: rgba(5,18,35,.58);
+  color: #fff;
+  font: inherit;
+  font-size: 13px;
+  outline: none;
+}
+select option { background: #17283d; color: #fff; }
+.ai-stats {
+  margin-top: 7px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: rgba(0,0,0,.26);
+  color: #d7efff;
+  font-size: 11px;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+}
+#miniMap {
+  position: fixed;
+  z-index: 2;
+  right: 14px;
+  bottom: 14px;
+  width: 174px;
+  height: 174px;
+  border: 1px solid rgba(255,255,255,.35);
+  border-radius: 50%;
+  background: rgba(9,24,39,.7);
+  box-shadow: 0 8px 28px rgba(0,0,0,.28);
+  pointer-events: none;
+}
+body.nohud #miniMap { display: none; }
+@media (max-width: 700px) {
+  #miniMap { width: 112px; height: 112px; right: 7px; bottom: 7px; }
+}
