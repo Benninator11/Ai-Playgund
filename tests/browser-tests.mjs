@@ -1,0 +1,166 @@
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright';
+
+const BASE = 'http://127.0.0.1:4173/';
+const browser = await chromium.launch({
+  headless: true,
+  args: [
+    '--no-sandbox',
+    '--disable-dev-shm-usage',
+    '--use-gl=angle',
+    '--use-angle=swiftshader',
+    '--enable-webgl',
+    '--enable-unsafe-swiftshader'
+  ]
+});
+
+function collectErrors(page) {
+  const errors = [];
+  page.on('pageerror', error => errors.push('pageerror: ' + error.message));
+  page.on('console', message => {
+    if (message.type() === 'error') errors.push('console: ' + message.text());
+  });
+  return errors;
+}
+
+try {
+  // Vollständiger Browserlauf 1/2: Desktop-Start, Rendering, KI, Gedankenblasen und UI.
+  {
+    const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const page = await context.newPage();
+    const errors = collectErrors(page);
+    await page.goto(BASE, { waitUntil: 'domcontentloaded', timeout: 45000 });
+    await page.waitForFunction(() => {
+      try {
+        return !!window.renderer && typeof THREE !== 'undefined' &&
+          typeof scene !== 'undefined' && typeof ai !== 'undefined' &&
+          typeof updateAI === 'function';
+      } catch { return false; }
+    }, null, { timeout: 45000 });
+    await page.waitForTimeout(1800);
+
+    const startup = await page.evaluate(() => ({
+      canvas: !!document.querySelector('canvas'),
+      sceneObjects: scene.children.length,
+      instanceMeshes: scene.children.filter(object => object.isInstancedMesh).length,
+      drawCalls: renderer.info.render.calls,
+      aiStats: document.getElementById('aiStats')?.textContent || '',
+      fatal: document.getElementById('fatal')?.textContent || ''
+    }));
+    assert.ok(startup.canvas, '3D-Canvas fehlt');
+    assert.ok(startup.sceneObjects > 20, 'Szene ist nicht vollständig aufgebaut');
+    assert.ok(startup.instanceMeshes >= 10, 'Instanced nature batches fehlen');
+    assert.ok(startup.drawCalls < 300, 'Zu viele Draw Calls nach Instancing: ' + startup.drawCalls);
+    assert.ok(startup.aiStats.includes('Level'), 'KI-Status wird nicht angezeigt');
+    assert.equal(startup.fatal, '', 'Spiel meldet einen Startfehler');
+
+    const before = await page.evaluate(() => ({ x: ai.x, z: ai.z }));
+    const thoughts = new Set();
+    for (let i = 0; i < 13; i++) {
+      thoughts.add(await page.evaluate(() => ai.thought));
+      await page.waitForTimeout(750);
+    }
+    const after = await page.evaluate(() => ({ x: ai.x, z: ai.z, mode: ai.mode }));
+    assert.ok(Math.hypot(after.x-before.x, after.z-before.z) > 0.05, 'KI hat sich nicht bewegt');
+    assert.ok(thoughts.size >= 2, 'Gedankenblasen wechseln nicht situationsabhängig');
+
+    await page.locator('#aiMode').selectOption('explorer');
+    await page.waitForFunction(() => ai.mode === 'explorer');
+    await page.locator('#pauseAIBtn').click();
+    await page.waitForFunction(() => ai.paused === true);
+    await page.locator('#pauseAIBtn').click();
+    await page.waitForFunction(() => ai.paused === false);
+
+    const placement = await page.evaluate(() => {
+      for (let radius = 8; radius < 34; radius += 2) {
+        for (let angle = 0; angle < Math.PI * 2; angle += Math.PI / 8) {
+          const x = Math.cos(angle) * radius;
+          const z = Math.sin(angle) * radius;
+          if (walkableStatic(x,z) && !Array.from(items.values()).some(it => Math.hypot(it.x-x,it.z-z)<2)) {
+            const beforeCount = items.size;
+            const error = hostPlaceItem('star', x, z);
+            return { error, inserted: items.size === beforeCount + 1 };
+          }
+        }
+      }
+      return { error: 'Keine freie Position gefunden', inserted: false };
+    });
+    assert.equal(placement.error, null, 'Item-Platzierung fehlgeschlagen: ' + placement.error);
+    assert.ok(placement.inserted, 'Item wurde nicht angelegt');
+
+    const fps = await page.evaluate(async () => {
+      let frames = 0;
+      const start = performance.now();
+      await new Promise(resolve => {
+        function sample() {
+          frames++;
+          if (performance.now() - start >= 1800) resolve();
+          else requestAnimationFrame(sample);
+        }
+        requestAnimationFrame(sample);
+      });
+      return Math.round(frames * 1000 / (performance.now() - start));
+    });
+    assert.equal(errors.length, 0, errors.join('\n'));
+    console.log('PASS Browser 1/2 – Desktop: Start, Szene, Draw Calls, KI-Bewegung, Gedankenblasen, Modus, Pause, Item und FPS=' + fps);
+    await context.close();
+  }
+
+  // Vollständiger Browserlauf 2/2: Smartphone-Layout, Touch-Steuerung und Menüs.
+  {
+    const context = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      deviceScaleFactor: 1,
+      isMobile: true,
+      hasTouch: true
+    });
+    const page = await context.newPage();
+    const errors = collectErrors(page);
+    await page.goto(BASE, { waitUntil: 'domcontentloaded', timeout: 45000 });
+    await page.waitForFunction(() => {
+      try { return !!window.renderer && typeof ai !== 'undefined' && typeof camera !== 'undefined'; }
+      catch { return false; }
+    }, null, { timeout: 45000 });
+    await page.waitForTimeout(1000);
+
+    const mobile = await page.evaluate(() => ({
+      width: document.documentElement.clientWidth,
+      viewport: window.innerWidth,
+      touchControls: getComputedStyle(document.getElementById('touchControls')).display !== 'none',
+      toolbar: getComputedStyle(document.getElementById('mobileToolbar')).display !== 'none',
+      minimap: !!document.getElementById('miniMap'),
+      pixelRatio: activePixelRatio
+    }));
+    assert.equal(mobile.width, 390, 'Horizontales Overflow im Smartphone-Layout');
+    assert.ok(mobile.touchControls, 'Touch-Steuerung ist nicht sichtbar');
+    assert.ok(mobile.toolbar, 'Mobile Menüleiste fehlt');
+    assert.ok(mobile.minimap, 'Minikarte fehlt');
+
+    const classesBefore = await page.evaluate(() => document.body.className);
+    await page.locator('#mobileGameToggle').click();
+    const classesOpen = await page.evaluate(() => document.body.className);
+    assert.notEqual(classesOpen, classesBefore, 'Mobiles Spielemenü reagiert nicht');
+    await page.locator('#mobileGameToggle').click();
+
+    const stick = await page.locator('#moveStick').boundingBox();
+    assert.ok(stick, 'Bewegungsstick fehlt');
+    const cameraBefore = await page.evaluate(() => ({ x: camera.position.x, z: camera.position.z }));
+    const cx = stick.x + stick.width / 2;
+    const cy = stick.y + stick.height / 2;
+    await page.mouse.move(cx, cy);
+    await page.mouse.down();
+    await page.mouse.move(cx + 28, cy - 18, { steps: 4 });
+    await page.waitForTimeout(550);
+    await page.mouse.up();
+    const cameraAfter = await page.evaluate(() => ({ x: camera.position.x, z: camera.position.z }));
+    assert.ok(Math.hypot(cameraAfter.x-cameraBefore.x,cameraAfter.z-cameraBefore.z)>0.02,
+      'Virtueller Bewegungsstick bewegt die Kamera nicht');
+
+    assert.equal(errors.length, 0, errors.join('\n'));
+    console.log('PASS Browser 2/2 – Mobile: Layout, Touch-Controls, Menü, Kamera-Bewegung und Minikarte');
+    await context.close();
+  }
+} finally {
+  await browser.close();
+}
+console.log('Beide vollständigen Browserläufe abgeschlossen.');
