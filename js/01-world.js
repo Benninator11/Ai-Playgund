@@ -43,7 +43,9 @@ function makeRng(seed) {
 const worldRng = makeRng(1337);
 
 /* ===================== Renderer, Szene, Licht ===================== */
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, window.matchMedia('(max-width: 700px)').matches ? 1.35 : 2));
+const maxPixelRatio = window.matchMedia('(max-width: 700px)').matches ? 1.2 : 1.6;
+let activePixelRatio = Math.min(window.devicePixelRatio || 1, maxPixelRatio);
+renderer.setPixelRatio(activePixelRatio);
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.outputEncoding = THREE.sRGBEncoding;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -118,20 +120,56 @@ placeSurfaces.push(grass);
 mesh(new THREE.CylinderGeometry(ISLAND_R + 0.4, ISLAND_R + 3.5, 1.2, 56), mat(0xe8d08a), 0, -1.45, 0);
 mesh(new THREE.CylinderGeometry(ISLAND_R + 3, ISLAND_R - 12, 8, 36), mat(0x8a6a4b), 0, -6, 0);
 
+/* InstancedMesh bündelt tausende Grashalme und Blüten in wenige Draw Calls. */
+const instanceTransform = new THREE.Object3D();
+function createInstanceBatch(geometry, material, capacity, castsShadows) {
+  const batch = new THREE.InstancedMesh(geometry, material, capacity);
+  batch.count = 0;
+  batch.castShadow = !!castsShadows;
+  batch.receiveShadow = !!castsShadows;
+  batch.frustumCulled = true;
+  scene.add(batch);
+  return batch;
+}
+function addInstance(batch, x, y, z, sx, sy, sz, rotationY) {
+  if (batch.count >= batch.instanceMatrix.count) return;
+  instanceTransform.position.set(x, y, z);
+  instanceTransform.rotation.set(0, rotationY || 0, 0);
+  instanceTransform.scale.set(sx, sy, sz);
+  instanceTransform.updateMatrix();
+  batch.setMatrixAt(batch.count, instanceTransform.matrix);
+  batch.count++;
+}
+function finishInstanceBatch(batch) {
+  batch.instanceMatrix.needsUpdate = true;
+  batch.computeBoundingSphere();
+}
+
+const grassBatches = [
+  createInstanceBatch(coneG(0.12, 0.45, 4), mat(0x4ea83c), 2500, false),
+  createInstanceBatch(coneG(0.12, 0.45, 4), mat(0x78cc55), 2500, false)
+];
+const flowerBatches = [
+  createInstanceBatch(sphereG(0.13, 6, 4), mat(0xfff08a), 500, false),
+  createInstanceBatch(sphereG(0.13, 6, 4), mat(0xff9ac0), 500, false)
+];
 for (let i = 0; i < 2500; i++) {
   const a = worldRng() * Math.PI * 2;
   const r = Math.sqrt(worldRng()) * (ISLAND_R - 1.5);
   const x = Math.cos(a) * r, z = Math.sin(a) * r;
   if (dist2d(x, z, POND.x, POND.z) < POND.r + 1.5 || (Math.abs(x - POND.x) < 10.5 && Math.abs(z - POND.z) < 2.5)) continue;
-  const tuft = mesh(coneG(0.12, 0.45, 4), mat(worldRng() > 0.5 ? 0x4ea83c : 0x78cc55), x, 0.2, z);
-  tuft.castShadow = false;
+  const grassColor = worldRng() > 0.5 ? 0 : 1;
+  addInstance(grassBatches[grassColor], x, 0.2, z, 1, 1, 1, 0);
   if (worldRng() > 0.85) {
-    mesh(sphereG(0.13, 6, 4), mat(worldRng() > 0.5 ? 0xfff08a : 0xff9ac0), x + 0.3, 0.2, z + 0.2).castShadow = false;
+    const flowerColor = worldRng() > 0.5 ? 0 : 1;
+    addInstance(flowerBatches[flowerColor], x + 0.3, 0.2, z + 0.2, 1, 1, 1, 0);
   }
 }
+grassBatches.concat(flowerBatches).forEach(finishInstanceBatch);
 
 /* Ozean mit sanften Wellen */
-const oceanGeometry = new THREE.PlaneGeometry(1500, 1500, 120, 120);
+const oceanSegments = window.matchMedia('(max-width: 700px)').matches ? 36 : 56;
+const oceanGeometry = new THREE.PlaneGeometry(1500, 1500, oceanSegments, oceanSegments);
 oceanGeometry.rotateX(-Math.PI / 2);
 const ocean = new THREE.Mesh(oceanGeometry, new THREE.MeshStandardMaterial({
   color: 0x1f7fc4, roughness: 0.45, metalness: 0.15, flatShading: true
@@ -139,7 +177,10 @@ const ocean = new THREE.Mesh(oceanGeometry, new THREE.MeshStandardMaterial({
 ocean.position.y = -1.7;
 ocean.receiveShadow = true;
 scene.add(ocean);
+let lastOceanUpdate = -1;
 function updateOcean(t) {
+  if (t - lastOceanUpdate < 1 / 24) return;
+  lastOceanUpdate = t;
   const p = oceanGeometry.attributes.position;
   for (let i = 0; i < p.count; i++) {
     p.setY(i, Math.sin(p.getX(i) * 0.12 + t * 1.3) * 0.22 + Math.cos(p.getZ(i) * 0.15 + t) * 0.18);
@@ -527,39 +568,57 @@ function spotIsFree(x, z, r) {
   if (AI_HAZARDS.some(h => dist2d(x, z, h.x, h.z) < h.radius + r + 1.5)) return false;
   return obstacles.every(o => dist2d(x, z, o.x, o.z) > o.r + r + 2.2);
 }
-function scatter(count, radius, build) {
-  let made = 0;
-  for (let tries = 0; tries < 1500 && made < count; tries++) {
-    const x = (worldRng() * 2 - 1) * ISLAND_R;
-    const z = (worldRng() * 2 - 1) * ISLAND_R;
-    if (!spotIsFree(x, z, radius)) continue;
-    build(x, z);
-    addObstacle(x, z, radius);
-    made++;
-  }
-}
-scatter(210, 0.7, (x, z) => {
-  const tree = new THREE.Group();
-  tree.position.set(x, 0, z);
+/* Bäume und Felsen werden ebenfalls instanziert: deutlich weniger einzelne Mesh-Aufrufe. */
+const treeTrunks = createInstanceBatch(cylG(0.25, 0.4, 1.8, 6), mat(0x7a4e2a), 210, true);
+const treeCanopy = [
+  createInstanceBatch(coneG(1.5, 2, 7), mat(0x2f8f46), 210, true),
+  createInstanceBatch(coneG(1.15, 1.7, 7), mat(0x38a552), 210, true),
+  createInstanceBatch(coneG(0.75, 1.3, 7), mat(0x48bb60), 210, true)
+];
+const treeRockLeaves = [
+  createInstanceBatch(rockG(1.35), mat(0x55ad3d), 210, true),
+  createInstanceBatch(rockG(0.9), mat(0x68c04a), 210, true)
+];
+let treeCount = 0;
+for (let tries = 0; tries < 1500 && treeCount < 210; tries++) {
+  const x = (worldRng() * 2 - 1) * ISLAND_R;
+  const z = (worldRng() * 2 - 1) * ISLAND_R;
+  if (!spotIsFree(x, z, 0.7)) continue;
   const s = 0.8 + worldRng() * 0.6;
-  tree.scale.setScalar(s);
-  tree.rotation.y = worldRng() * Math.PI;
-  mesh(cylG(0.25, 0.4, 1.8, 6), mat(0x7a4e2a), 0, 0.9, 0, tree);
+  const rotation = worldRng() * Math.PI;
+  addInstance(treeTrunks, x, 0.9 * s, z, s, s, s, rotation);
   if (worldRng() > 0.4) {
-    mesh(coneG(1.5, 2, 7), mat(0x2f8f46), 0, 2.4, 0, tree);
-    mesh(coneG(1.15, 1.7, 7), mat(0x38a552), 0, 3.4, 0, tree);
-    mesh(coneG(0.75, 1.3, 7), mat(0x48bb60), 0, 4.3, 0, tree);
+    addInstance(treeCanopy[0], x, 2.4 * s, z, s, s, s, rotation);
+    addInstance(treeCanopy[1], x, 3.4 * s, z, s, s, s, rotation);
+    addInstance(treeCanopy[2], x, 4.3 * s, z, s, s, s, rotation);
   } else {
-    mesh(rockG(1.35), mat(0x55ad3d), 0, 2.7, 0, tree);
-    mesh(rockG(0.9), mat(0x68c04a), 0.6, 3.6, 0.2, tree);
+    addInstance(treeRockLeaves[0], x, 2.7 * s, z, s, s, s, rotation);
+    const ox = (0.6 * Math.cos(rotation) + 0.2 * Math.sin(rotation)) * s;
+    const oz = (-0.6 * Math.sin(rotation) + 0.2 * Math.cos(rotation)) * s;
+    addInstance(treeRockLeaves[1], x + ox, 3.6 * s, z + oz, s, s, s, rotation);
   }
-  scene.add(tree);
-});
-scatter(105, 1.1, (x, z) => {
-  const rock = mesh(rockG(1.1), mat(worldRng() > 0.5 ? 0x8c9096 : 0x777d85), x, 0.45, z);
-  rock.scale.set(0.8 + worldRng() * 0.25, 0.6 + worldRng() * 0.4, 0.8 + worldRng() * 0.25);
-  rock.rotation.y = worldRng() * 3;
-});
+  addObstacle(x, z, 0.7);
+  treeCount++;
+}
+const scatteredRockBatches = [
+  createInstanceBatch(rockG(1.1), mat(0x8c9096), 105, true),
+  createInstanceBatch(rockG(1.1), mat(0x777d85), 105, true)
+];
+let rockCount = 0;
+for (let tries = 0; tries < 1500 && rockCount < 105; tries++) {
+  const x = (worldRng() * 2 - 1) * ISLAND_R;
+  const z = (worldRng() * 2 - 1) * ISLAND_R;
+  if (!spotIsFree(x, z, 1.1)) continue;
+  const color = worldRng() > 0.5 ? 0 : 1;
+  const sx = 0.8 + worldRng() * 0.25;
+  const sy = 0.6 + worldRng() * 0.4;
+  const sz = 0.8 + worldRng() * 0.25;
+  const rotation = worldRng() * 3;
+  addInstance(scatteredRockBatches[color], x, 0.45, z, sx, sy, sz, rotation);
+  addObstacle(x, z, 1.1);
+  rockCount++;
+}
+[treeTrunks].concat(treeCanopy, treeRockLeaves, scatteredRockBatches).forEach(finishInstanceBatch);
 
 /* Wolken */
 const clouds = [];
