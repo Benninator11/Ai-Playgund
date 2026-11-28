@@ -5,8 +5,12 @@
   #labels { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 1; }
   .nametag, #bubble { position: absolute; left: 0; top: 0; white-space: nowrap; display: none; }
   .nametag { padding: 2px 8px; border-radius: 10px; background: rgba(10,20,35,.65); font-size: 12px; border: 2px solid #fff; }
-  #bubble { background: rgba(255,255,255,.95); color: #17263a; border-radius: 14px; padding: 7px 13px;
-    font-size: 13px; font-weight: 600; text-align: center; box-shadow: 0 4px 14px rgba(0,0,0,.25); }
+  #bubble { background: rgba(255,255,255,.96); color: #17263a; border-radius: 14px; padding: 8px 13px;
+    max-width: min(290px, calc(100vw - 28px)); white-space: normal; line-height: 1.38;
+    font-size: 13px; font-weight: 600; text-align: center; box-shadow: 0 4px 14px rgba(0,0,0,.25);
+    transition: opacity .18s ease; }
+  #bubble::before { content: ""; position: absolute; left: calc(50% - 14px); bottom: -13px; width: 6px; height: 6px;
+    border-radius: 50%; background: rgba(255,255,255,.95); box-shadow: 10px 6px 0 -1px rgba(255,255,255,.9); }
   #bubble::after { content: ""; position: absolute; left: 50%; bottom: -7px; margin-left: -7px;
     border: 7px solid transparent; border-bottom: 0; border-top-color: rgba(255,255,255,.95); }
   #bubbleCoins { display: block; font-size: 11px; color: #9a6b00; }
