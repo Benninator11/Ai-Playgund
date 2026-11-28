@@ -244,14 +244,18 @@ const SEEK_TEXT = {
   campfire: 'Ein Lagerfeuer! Da gehe ich hin.',
   crate: 'Was ist das für eine Kiste?',
   beacon: 'Ein Signal! Ich untersuche es genauer.',
-  energy: 'Ein Energiekristall! Den kann ich gebrauchen.'
+  energy: 'Ein Energiekristall! Den kann ich gebrauchen.',
+  medkit: 'Ein Medkit! Das kann ich gut gebrauchen.',
+  star: 'Ein XP-Stern! Den sammle ich ein.',
+  speed: 'Ein Speed-Orb! Damit werde ich schneller.',
+  shield: 'Ein Schild-Orb! Das schützt mich am Vulkan.'
 };
 
 const ITEM_UTILITY = {
-  balanced: { coin: 1.6, jumppad: 1.2, campfire: 1.35, crate: 0.85, beacon: 1.75 },
-  explorer: { coin: 1.0, jumppad: 1.45, campfire: 1.0, crate: 0.8, beacon: 2.8 },
-  collector: { coin: 3.2, jumppad: 0.8, campfire: 1.1, crate: 0.55, beacon: 1.0, energy: 1.35 },
-  curious: { coin: 1.2, jumppad: 1.6, campfire: 1.1, crate: 1.2, beacon: 2.4, energy: 1.8 }
+  balanced: { coin: 1.6, jumppad: 1.2, campfire: 1.35, crate: 0.85, beacon: 1.75, medkit: 2.0, star: 1.45, speed: 1.15, shield: 1.3 },
+  explorer: { coin: 1.0, jumppad: 1.45, campfire: 1.0, crate: 0.8, beacon: 2.8, medkit: 1.8, star: 1.8, speed: 1.4, shield: 1.2 },
+  collector: { coin: 3.2, jumppad: 0.8, campfire: 1.1, crate: 0.55, beacon: 1.0, energy: 1.35, medkit: 2.1, star: 2.3, speed: 1.0, shield: 0.9 },
+  curious: { coin: 1.2, jumppad: 1.6, campfire: 1.1, crate: 1.2, beacon: 2.4, energy: 1.8, medkit: 2.0, star: 2.1, speed: 1.5, shield: 1.5 }
 };
 
 function scanForItems() {
@@ -259,6 +263,9 @@ function scanForItems() {
   const candidates = [];
   for (const it of items.values()) {
     if ((ai.cooldowns.get(it.id) || 0) > ai.simTime) continue;
+    if (it.type === 'medkit' && ai.health >= 88) continue;
+    if (it.type === 'speed' && ai.speedBoostUntil > ai.simTime) continue;
+    if (it.type === 'shield' && ai.shieldUntil > ai.simTime) continue;
     const distance = dist2d(ai.x, ai.z, it.x, it.z);
     const range = it.type === 'beacon' || it.type === 'energy' ? DETECT_R + 14 : DETECT_R;
     if (distance > range) continue;
@@ -266,8 +273,11 @@ function scanForItems() {
     const age = Math.min(4, (ai.simTime - memory.lastVisit) * 0.04);
     const learnedInterest = ai.preferences[it.type] || 0;
     const energyNeed = ai.energy < 55 && (it.type === 'energy' || it.type === 'campfire') ? (55 - ai.energy) * 0.075 : 0;
+    const healthNeed = it.type === 'medkit' ? (AI_MAX_HEALTH - ai.health) * 0.11 : 0;
+    const volcanoDistance = dist2d(ai.x, ai.z, 24, 68);
+    const shieldNeed = it.type === 'shield' && volcanoDistance < 27 ? 2.4 : 0;
     const utility = (weights[it.type] || 1) * 18 / (distance + 4)
-      + age + learnedInterest + energyNeed - memory.visits * 1.8 - distance * 0.012;
+      + age + learnedInterest + energyNeed + healthNeed + shieldNeed - memory.visits * 1.8 - distance * 0.012;
     candidates.push({ item: it, utility: utility });
   }
   candidates.sort((a, b) => b.utility - a.utility);
@@ -325,6 +335,42 @@ function tryInteract(item) {
     for (let i = 0; i < 14; i++) spawnParticle(item.x, 1.2, item.z, 0x72ffc4, 1 + Math.random() * 1.8, 0.8);
     removeItem(item.id);
     startIdle(0.8, 'Energie aufgeladen! +6 XP.');
+    return true;
+  }
+  if (item.type === 'medkit' && d < 1.5 && ai.health < AI_MAX_HEALTH) {
+    ai.health = Math.min(AI_MAX_HEALTH, ai.health + 42);
+    ai.xp += 3;
+    rewardPreference('medkit', 0.4);
+    for (let i = 0; i < 16; i++) spawnParticle(item.x, 1.1, item.z, 0xff617c, 1 + Math.random() * 1.7, 0.9);
+    removeItem(item.id);
+    startIdle(0.8, 'Medkit eingesammelt! Gesundheit wiederhergestellt.');
+    return true;
+  }
+  if (item.type === 'star' && d < 1.4) {
+    ai.xp += 12;
+    rewardPreference('star', 0.35);
+    for (let i = 0; i < 18; i++) spawnParticle(item.x, 1.4, item.z, 0xffe26b, 1 + Math.random() * 2, 1);
+    removeItem(item.id);
+    startIdle(0.8, '+12 XP! Ein Stern für meine Sammlung.');
+    return true;
+  }
+  if (item.type === 'speed' && d < 1.4) {
+    ai.speedBoostUntil = ai.simTime + 12;
+    ai.xp += 2;
+    rewardPreference('speed', 0.3);
+    for (let i = 0; i < 14; i++) spawnParticle(item.x, 1.1, item.z, 0x5de5ff, 1 + Math.random() * 2, 0.8);
+    removeItem(item.id);
+    startIdle(0.6, 'Speed-Boost aktiv! Ich bin 12 Sekunden schneller.');
+    return true;
+  }
+  if (item.type === 'shield' && d < 1.4) {
+    ai.shieldUntil = ai.simTime + 15;
+    ai.shieldActive = true;
+    ai.health = Math.min(AI_MAX_HEALTH, ai.health + 8);
+    rewardPreference('shield', 0.35);
+    for (let i = 0; i < 16; i++) spawnParticle(item.x, 1.1, item.z, 0x78aaff, 1 + Math.random() * 2, 0.9);
+    removeItem(item.id);
+    startIdle(0.6, 'Schild aktiviert! 15 Sekunden Schutz.');
     return true;
   }
   if (item.type === 'beacon' && targeted && d < 2.2) {
@@ -402,7 +448,8 @@ function recoverFromStuck() {
 
 function followPath(dt) {
   const fatigue = ai.energy < 25 ? 0.68 : ai.energy < 45 ? 0.84 : 1;
-  const speed = 4.25 * fatigue * (ai.equipment === 'boots' ? 2 : 1);
+  const boost = ai.speedBoostUntil > ai.simTime ? 1.65 : 1;
+  const speed = 4.25 * fatigue * (ai.equipment === 'boots' ? 2 : 1) * boost;
   let remaining = speed * dt;
   ai.moving = true;
   while (remaining > 0 && ai.pathIndex < ai.path.length) {
@@ -440,6 +487,37 @@ function followPath(dt) {
   }
 }
 
+function updateAIHealth(dt) {
+  ai.shieldActive = ai.shieldUntil > ai.simTime;
+  const nearVolcano = ai.air < 0.7 && dist2d(ai.x, ai.z, 24, 68) < 13.2;
+  if (nearVolcano && !ai.shieldActive) {
+    ai.health = Math.max(0, ai.health - dt * 20);
+    if (ai.health < 65 && ai.heatNoticeTimer <= 0) {
+      think('Das Vulkanplateau ist heiß! Ich sollte Abstand halten.');
+      ai.heatNoticeTimer = 4;
+    }
+  } else {
+    ai.health = Math.min(AI_MAX_HEALTH, ai.health + dt * 1.4);
+  }
+
+  if (ai.health <= 0) {
+    ai.health = 50;
+    ai.x = 0;
+    ai.z = 0;
+    ai.air = 0;
+    ai.vy = 0;
+    ai.path = [];
+    ai.pathIndex = 0;
+    ai.goal = null;
+    ai.targetId = null;
+    ai.energy = Math.max(ai.energy, 45);
+    ai.shieldUntil = 0;
+    ai.shieldActive = false;
+    ai.speedBoostUntil = 0;
+    startIdle(1.5, 'Neustart in der Inselmitte. Gesundheit: 50 HP.');
+  }
+}
+
 function updateAI(dt) {
   ai.simTime += dt;
   if (ai.paused) {
@@ -447,6 +525,8 @@ function updateAI(dt) {
     ai.y = groundHeight(ai.x, ai.z) + ai.air + ai.hover;
     return;
   }
+  ai.heatNoticeTimer = Math.max(0, ai.heatNoticeTimer - dt);
+  updateAIHealth(dt);
   if (ai.energy <= 8 && !['jump', 'warm', 'rest'].includes(ai.state)) {
     ai.path = [];
     ai.goal = null;
@@ -565,7 +645,12 @@ function resetAI() {
   ai.y = ai.hover;
   ai.cooldowns.clear();
   ai.energy = 100;
-  ai.preferences = { coin: 0, beacon: 0, campfire: 0, energy: 0, jumppad: 0, crate: 0 };
+  ai.health = AI_MAX_HEALTH;
+  ai.shieldUntil = 0;
+  ai.shieldActive = false;
+  ai.speedBoostUntil = 0;
+  ai.heatNoticeTimer = 0;
+  ai.preferences = { coin: 0, beacon: 0, campfire: 0, energy: 0, jumppad: 0, crate: 0, medkit: 0, star: 0, speed: 0, shield: 0 };
   ai.visitedZones.clear();
   startIdle(1.5, 'Zurück in der Inselmitte!');
 }
