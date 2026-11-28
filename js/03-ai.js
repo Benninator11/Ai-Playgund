@@ -373,43 +373,6 @@ function scanForItems(allowReplace, survivalOnly) {
   return false;
 }
 
-function scanForItems() {
-  const weights = ITEM_UTILITY[ai.mode] || ITEM_UTILITY.balanced;
-  const candidates = [];
-  for (const it of items.values()) {
-    if ((ai.cooldowns.get(it.id) || 0) > ai.simTime) continue;
-    if (it.type === 'medkit' && ai.health >= 88) continue;
-    if (it.type === 'speed' && ai.speedBoostUntil > ai.simTime) continue;
-    if (it.type === 'shield' && ai.shieldUntil > ai.simTime) continue;
-    const distance = dist2d(ai.x, ai.z, it.x, it.z);
-    const range = it.type === 'beacon' || it.type === 'energy' ? DETECT_R + 14 : DETECT_R;
-    if (distance > range) continue;
-    const memory = ai.memory.get(it.id) || { visits: 0, lastVisit: 0 };
-    const age = Math.min(4, (ai.simTime - memory.lastVisit) * 0.04);
-    const learnedInterest = ai.preferences[it.type] || 0;
-    const energyNeed = ai.energy < 55 && (it.type === 'energy' || it.type === 'campfire') ? (55 - ai.energy) * 0.075 : 0;
-    const healthNeed = it.type === 'medkit' ? (AI_MAX_HEALTH - ai.health) * 0.11 : 0;
-    const volcanoDistance = dist2d(ai.x, ai.z, 24, 68);
-    const shieldNeed = it.type === 'shield' && volcanoDistance < 27 ? 2.4 : 0;
-    const utility = (weights[it.type] || 1) * 18 / (distance + 4)
-      + age + learnedInterest + energyNeed + healthNeed + shieldNeed - memory.visits * 1.8 - distance * 0.012;
-    candidates.push({ item: it, utility: utility });
-  }
-  candidates.sort((a, b) => b.utility - a.utility);
-  for (const candidate of candidates) {
-    const it = candidate.item;
-    if (setPath(it.x, it.z, it.id)) {
-      ai.state = 'seek';
-      ai.targetId = it.id;
-      ai.decisions++;
-      think(SEEK_TEXT[it.type] || 'Das möchte ich mir ansehen.');
-      return true;
-    }
-    ai.cooldowns.set(it.id, ai.simTime + 14);
-  }
-  return false;
-}
-
 function rewardPreference(type, amount) {
   ai.preferences[type] = clamp((ai.preferences[type] || 0) + amount, -3, 5);
 }
@@ -694,6 +657,7 @@ function updateAI(dt) {
       ai.moving = false;
       think('Akku fast leer. Ich suche zuerst nach einer Ladestation und ruhe mich nur aus, wenn keine erreichbar ist.');
     } else {
+      if (ai.currentBuildingId) ai.currentBuildingId = '';
       ai.scanTimer = 1.2;
       think('Akku fast leer. Ich suche dringend Energie!');
     }
