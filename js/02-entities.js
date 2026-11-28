@@ -16,6 +16,7 @@ const ai = {
   preferences: { coin: 0, beacon: 0, campfire: 0, energy: 0, jumppad: 0, crate: 0, medkit: 0, star: 0, speed: 0, shield: 0 },
   mode: 'balanced', paused: false, xp: 0, energy: 100, health: AI_MAX_HEALTH,
   shieldUntil: 0, shieldActive: false, speedBoostUntil: 0, heatNoticeTimer: 0,
+  currentHazard: '', hazardEscapeTimer: 0,
   zoneCount: 0, decisions: 0, simTime: 0, scanTimer: 0, stuckTimer: 0, stuckX: 0, stuckZ: 0,
   noticeTimer: 0
 };
