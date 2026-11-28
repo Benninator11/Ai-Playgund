@@ -259,6 +259,46 @@ function startTicker() {
   }
 }
 
+const renderQuality = {
+  lastSample: performance.now(),
+  frames: 0,
+  lowSamples: 0,
+  highSamples: 0
+};
+function adaptRenderQuality(now) {
+  renderQuality.frames++;
+  const elapsed = now - renderQuality.lastSample;
+  if (elapsed < 3000) return;
+  const fps = renderQuality.frames * 1000 / elapsed;
+  let changed = false;
+  if (fps < 42) {
+    renderQuality.lowSamples++;
+    renderQuality.highSamples = 0;
+    if (renderQuality.lowSamples >= 2 && activePixelRatio > 0.95) {
+      activePixelRatio = Math.max(0.95, activePixelRatio - 0.15);
+      changed = true;
+      renderQuality.lowSamples = 0;
+    }
+  } else if (fps > 58) {
+    renderQuality.highSamples++;
+    renderQuality.lowSamples = 0;
+    if (renderQuality.highSamples >= 3 && activePixelRatio < maxPixelRatio) {
+      activePixelRatio = Math.min(maxPixelRatio, activePixelRatio + 0.05);
+      changed = true;
+      renderQuality.highSamples = 0;
+    }
+  } else {
+    renderQuality.lowSamples = 0;
+    renderQuality.highSamples = 0;
+  }
+  renderQuality.frames = 0;
+  renderQuality.lastSample = now;
+  if (changed) {
+    renderer.setPixelRatio(activePixelRatio);
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  }
+}
+
 let lastFrame = performance.now();
 let elapsedTime = 0;
 function frame() {
@@ -267,6 +307,7 @@ function frame() {
   const dt = Math.min((now - lastFrame) / 1000, 0.1);
   lastFrame = now;
   elapsedTime += dt;
+  adaptRenderQuality(now);
   advanceSimulation();
   if (net.mode === 'client') interpolateClientAI(dt);
   animateRobot(elapsedTime, dt);
