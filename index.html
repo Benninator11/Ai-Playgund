@@ -12,6 +12,17 @@
   <div id="bubble"><span id="bubbleText"></span><span id="bubbleCoins"></span></div>
 </div>
 
+<div id="aiHealthHud" role="group" aria-label="KI-Spieler Lebensanzeige">
+  <div class="health-heading">
+    <strong>🤖 KI-PLAYER</strong>
+    <span id="aiHealthText">100 / 100 HP</span>
+  </div>
+  <div id="aiHealthTrack">
+    <div id="aiHealthFill" role="progressbar" aria-label="Gesundheit der KI" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"></div>
+  </div>
+  <div id="aiShieldStatus" aria-live="polite"></div>
+</div>
+
 <div id="mobileToolbar" class="mobile-toolbar" aria-label="Menü">
   <button type="button" id="mobileNetToggle" aria-controls="netPanel" aria-expanded="false">👥 Raum</button>
   <button type="button" id="mobileGameToggle" aria-controls="gamePanel" aria-expanded="false">⚙ Spiel</button>
@@ -66,6 +77,10 @@
     <button data-item="coin" class="active">🪙 Goldmünze</button>
     <button data-item="beacon">🔷 Signal-Beacon</button>
     <button data-item="energy">🟢 Energie-Kristall</button>
+    <button data-item="medkit">🧰 Medkit</button>
+    <button data-item="star">⭐ XP-Stern</button>
+    <button data-item="speed">⚡ Speed-Orb</button>
+    <button data-item="shield">🛡 Schild-Orb</button>
   </div>
   <h2>KI-Gehirn</h2>
   <select id="aiMode" aria-label="KI-Modus">
