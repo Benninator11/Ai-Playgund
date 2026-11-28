@@ -13,7 +13,8 @@ const ai = {
   equipment: 'none', coins: 0, thought: 'Erkunde die Insel...', moving: false,
   state: 'idle', timer: 1, path: [], pathIndex: 0, targetId: null, goal: null,
   cooldowns: new Map(), memory: new Map(), visitedZones: new Map(), lastZone: '',
-  mode: 'balanced', paused: false, xp: 0, zoneCount: 0, decisions: 0, simTime: 0, scanTimer: 0, stuckTimer: 0, stuckX: 0, stuckZ: 0,
+  preferences: { coin: 0, beacon: 0, campfire: 0, energy: 0, jumppad: 0, crate: 0 },
+  mode: 'balanced', paused: false, xp: 0, energy: 100, zoneCount: 0, decisions: 0, simTime: 0, scanTimer: 0, stuckTimer: 0, stuckX: 0, stuckZ: 0,
   noticeTimer: 0
 };
 
@@ -61,6 +62,14 @@ function buildItemMesh(type) {
     light.position.set(0, 1.7, 0);
     g.add(light);
     g.userData.beacon = { orb: orb, ring: ring, light: light };
+  } else if (type === 'energy') {
+    const orb = mesh(sphereG(0.46, 16, 12), mat(0x78f5be, 0x2fe99a), 0, 0.9, 0, g);
+    const ring = mesh(new THREE.TorusGeometry(0.72, 0.075, 8, 28), mat(0xb7ffe0, 0x55efb4), 0, 0.9, 0, g);
+    ring.rotation.x = Math.PI / 2;
+    const light = new THREE.PointLight(0x59ffbd, 1.7, 12, 2);
+    light.position.set(0, 1, 0);
+    g.add(light);
+    g.userData.energy = { orb: orb, ring: ring, light: light };
   } else {
     const box = new THREE.Group();
     g.add(box);
@@ -154,6 +163,11 @@ function animateItems(t, dt) {
       u.beacon.orb.scale.setScalar(pulse);
       u.beacon.ring.rotation.z = t * 0.9 + item.id;
       u.beacon.light.intensity = 1.4 + Math.sin(t * 4 + item.id) * 0.5;
+    } else if (item.type === 'energy') {
+      const pulse = 1 + Math.sin(t * 4 + item.id) * 0.16;
+      u.energy.orb.scale.setScalar(pulse);
+      u.energy.ring.rotation.z = -t * 1.15 + item.id;
+      u.energy.light.intensity = 1.3 + Math.sin(t * 5 + item.id) * 0.4;
     } else {
       item.shake = Math.max(0, item.shake - dt);
       u.box.rotation.z = Math.sin(item.shake * 35) * item.shake * 0.18;
