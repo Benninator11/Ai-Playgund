@@ -51,7 +51,9 @@ Die 3D-Darstellung basiert auf [Three.js](https://threejs.org/). Der Multiplayer
 - Dynamischer Tag-/Nachtzyklus
 - Leuchtturm, Kristallgarten, Vulkanplateau und Sternwarte als neue Orientierungspunkte
 - Inselradius auf 90 Einheiten erweitert
-- Tastatur- und Maussteuerung
+- Tastatur- und Maussteuerung am Desktop
+- Touch-Steuerung für Smartphones und Tablets mit virtuellem Bewegungsstick, separater Kamera-Steuerung und Höhen-Tasten
+- Touch-optimierte Menüs mit ausklappbaren Raum- und Spieleinstellungen sowie größeren Bedienelementen
 - Räume mit kurzen, leicht teilbaren 6-stelligen alphanumerischen Codes im Format `ABC-123` erstellen und beitreten
 - Raumcodes werden automatisch auf Kollisionen geprüft; ältere PeerJS-IDs bleiben weiterhin als Beitrittsziel nutzbar
 - Spieler-Drohnen und Synchronisierung der gemeinsamen Spielwelt
