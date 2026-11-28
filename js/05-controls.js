@@ -32,6 +32,15 @@ function requestClear() {
   if (isAuthority()) clearMap();
   else if (net.mode === 'client') safeSend(net.hostConn, { type: 'CLEAR_ITEMS' });
 }
+function requestRefillItems() {
+  if (isAuthority()) {
+    const count = repopulateWorldItems();
+    toast(count ? count + ' Items verteilt.' : 'Die Insel hat bereits genug Items.');
+  } else if (net.mode === 'client') {
+    safeSend(net.hostConn, { type: 'REFILL_ITEMS' });
+    toast('Neue Items beim Host angefragt.');
+  }
+}
 function requestPlace(type, x, z) {
   if (isAuthority()) {
     const error = hostPlaceItem(type, x, z);
@@ -298,6 +307,7 @@ document.querySelectorAll('[data-item]').forEach(b => b.addEventListener('click'
 }));
 $('resetBtn').addEventListener('click', requestReset);
 $('clearBtn').addEventListener('click', requestClear);
+$('refillItemsBtn').addEventListener('click', requestRefillItems);
 $('aiMode').addEventListener('change', () => requestAIMode(ui.aiMode.value));
 $('pauseAIBtn').addEventListener('click', requestAIPause);
 $('cameraResetBtn').addEventListener('click', resetCamera);
