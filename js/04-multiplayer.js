@@ -599,6 +599,8 @@ function applySync(data) {
   if (isNum(k.health)) ai.health = clamp(k.health, 0, AI_MAX_HEALTH);
   if (typeof k.shieldActive === 'boolean') ai.shieldActive = k.shieldActive;
   if (typeof k.currentHazard === 'string') ai.currentHazard = k.currentHazard;
+  if (typeof k.currentBuildingId === 'string') ai.currentBuildingId = k.currentBuildingId;
+  if (['idle', 'explore', 'seek', 'detour', 'approachBuilding', 'insideBuilding', 'exitBuilding', 'jump', 'warm', 'rest', 'inspect', 'wonder'].includes(k.state)) ai.state = k.state;
   if (isNum(k.zoneCount)) ai.zoneCount = k.zoneCount;
   updateAIControls();
   if (EQUIPMENT.includes(data.equipment) && ai.equipment !== data.equipment) {
@@ -659,7 +661,8 @@ function broadcastState() {
   const aiState = { x: round2(ai.x), y: round2(ai.y), z: round2(ai.z), rotY: round2(ai.rotY),
     air: round2(ai.air), moving: ai.moving, mode: ai.mode, paused: ai.paused, xp: ai.xp,
     energy: ai.energy, health: ai.health, shieldActive: ai.shieldActive,
-    currentHazard: ai.currentHazard, zoneCount: ai.visitedZones.size };
+    currentHazard: ai.currentHazard, currentBuildingId: ai.currentBuildingId,
+    state: ai.state, zoneCount: ai.visitedZones.size };
   net.connections.forEach(c => {
     const players = {};
     everyone.forEach(p => {
