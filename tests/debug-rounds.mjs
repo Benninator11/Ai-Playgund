@@ -9,6 +9,9 @@ const paths = [
 ];
 const source = Object.fromEntries(paths.map(p => [p, read(p)]));
 const combined = paths.map(p => source[p]).join('\n');
+const htmlForItemTests = read('index.html');
+const appCodeForTests = read('js/06-app.js');
+const multiplayerCodeForTests = read('js/04-multiplayer.js');
 
 function round(name, fn) {
   try {
@@ -106,6 +109,24 @@ round('4/4 – Zielprioritäten und Kartengrenzen', () => {
   assert.match(aiCode, /function buildStaticNavigationGrid\(\)/);
   assert.match(aiCode, /for \(const obstacle of obstacles\)/);
   assert.match(entities, /const items = new Map/);
+  const itemTypes = ['batteryPack','heartCrystal','megaStar','goldChest','coinMagnet','doubleXP','jumpBoost','repairDrone','turboBattery','sunShard','moonShard','luckCharm','radarPulse','teleportRune','frostShield','springCoil','mysteryBox','emerald','energyFlower','timeCrystal'];
+  assert.match(world, /const NEW_ITEM_TYPES = \[/);
+  assert.match(world, /\.concat\(NEW_ITEM_TYPES\)/);
+  assert.equal((htmlForItemTests.match(/data-item=/g) || []).length, 30, 'Die Oberfläche muss 30 Items anbieten');
+  for (const type of itemTypes) {
+    assert.ok(world.includes("'" + type + "'"), 'Item-Registry fehlt: ' + type);
+    assert.ok(entities.includes("type === '" + type + "'"), '3D-Modell fehlt: ' + type);
+    assert.ok(aiCode.includes("case '" + type + "'"), 'KI-Effekt fehlt: ' + type);
+    assert.ok(htmlForItemTests.includes('data-item="' + type + '"'), 'UI-Button fehlt: ' + type);
+  }
+  assert.match(aiCode, /const AI_MISSIONS = \[/);
+  assert.match(aiCode, /function seedStarterItems/);
+  assert.match(aiCode, /function tickWorldItemSpawns/);
+  assert.match(aiCode, /function repopulateWorldItems/);
+  assert.match(appCodeForTests, /seedStarterItems\(\)/);
+  assert.match(appCodeForTests, /tickWorldItemSpawns\(step\)/);
+  assert.match(multiplayerCodeForTests, /missionIndex: ai\.missionIndex/);
+  assert.match(multiplayerCodeForTests, /data\.type === 'REFILL_ITEMS'/);
 
   const start = aiCode.indexOf('const ITEM_UTILITY =');
   const end = aiCode.indexOf('\nfunction scanForItems', start);
