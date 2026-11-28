@@ -22,7 +22,7 @@
   }
 
   try {
-    window.renderer = new THREE.WebGLRenderer({ antialias: true });
+    window.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   } catch (error) {
     showFatal('WebGL ist in diesem Browser nicht verfügbar.');
     return;
