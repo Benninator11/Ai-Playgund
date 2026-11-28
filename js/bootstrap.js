@@ -35,6 +35,7 @@
     'js/03-ai.js',
     'js/04-multiplayer.js',
     'js/05-controls.js',
+    'js/07-social-ai.js',
     'js/06-app.js'
   ];
 
