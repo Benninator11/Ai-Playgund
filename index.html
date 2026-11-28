@@ -16,15 +16,15 @@
   <h2>Dein Name</h2>
   <input id="nameInput" maxlength="16" autocomplete="off">
   <h2>Multiplayer</h2>
-  <button id="hostBtn" class="wide">Raum erstellen (Host)</button>
+  <button id="hostBtn" class="wide">Raum erstellen</button>
   <div id="hostBox">
     <div class="row">
-      <input id="hostIdOut" readonly>
-      <button id="copyBtn">Kopieren</button>
+      <input id="hostIdOut" readonly aria-label="Dein Raumcode" title="Raumcode zum Teilen" maxlength="7">
+      <button id="copyBtn">Code kopieren</button>
     </div>
   </div>
   <div class="row">
-    <input id="joinInput" placeholder="Host-ID einfügen" autocomplete="off" spellcheck="false">
+    <input id="joinInput" placeholder="Raumcode (ABC-123)" autocomplete="off" spellcheck="false" maxlength="64">
     <button id="joinBtn">Beitreten</button>
   </div>
   <button id="leaveBtn" class="wide" disabled>Trennen</button>
