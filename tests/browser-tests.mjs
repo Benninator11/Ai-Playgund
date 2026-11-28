@@ -53,6 +53,25 @@ try {
     assert.ok(startup.instanceMeshes >= 10, 'Instanced nature batches fehlen: ' + JSON.stringify({ count: startup.instanceMeshes, types: startup.instanceTypes, sceneObjects: startup.sceneObjects }));
     assert.ok(startup.drawCalls < 300, 'Zu viele Draw Calls nach Instancing: ' + startup.drawCalls);
     assert.ok(startup.aiStats.includes('Level'), 'KI-Status wird nicht angezeigt');
+    assert.equal(await page.locator('#gamePanel [data-item]').count(), 30, 'Es müssen alle 30 Item-Typen auswählbar sein');
+    const worldCatalog = await page.evaluate(() => ({
+      registered: ITEM_TYPES.length,
+      uniqueSpecials: NEW_ITEM_TYPES.length,
+      placedSpecials: NEW_ITEM_TYPES.filter(type => Array.from(items.values()).some(item => item.type === type)).length,
+      mission: getAIMissionStatus().mission.id
+    }));
+    assert.ok(await page.evaluate(() => items.size >= 30), 'Die Insel startet nicht mit verteilten Items');
+    assert.equal(worldCatalog.registered, 30, 'Item-Registry enthält nicht 30 Typen');
+    assert.equal(worldCatalog.uniqueSpecials, 20, '20 Spezialtypen fehlen');
+    assert.equal(worldCatalog.placedSpecials, 20, 'Nicht alle neuen Items wurden beim Start gespawnt');
+    assert.ok(worldCatalog.mission, 'Expedition-Aufgabe fehlt');
+    const modelChecks = await page.evaluate(() => NEW_ITEM_TYPES.map((type,index) => {
+      const item = createItem(9000 + index, type, 80 + (index % 5) * 2.3, -45 + Math.floor(index / 5) * 2.3);
+      const valid = !!item.mesh.userData.rareItem && item.mesh.userData.rareItem.children.length > 0;
+      removeItem(item.id);
+      return { type, valid };
+    }));
+    assert.ok(modelChecks.every(result => result.valid), 'Mindestens ein Spezial-3D-Modell ist leer');
     assert.equal(startup.fatal, '', 'Spiel meldet einen Startfehler');
 
     const before = await page.evaluate(() => ({ x: ai.x, z: ai.z }));
