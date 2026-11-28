@@ -1,0 +1,281 @@
+/* AI Playground – World
+ * Renderer setup, scene, lighting, geometry helpers and island environment.
+ * Shared classic-script scope: loaded in order by js/bootstrap.js.
+ */
+'use strict';
+
+/* ===================== Konstanten ===================== */
+const ISLAND_R = 40;
+const WALK_R = 37.5;
+const AI_R = 0.6;
+const POND = { x: 13, z: -4, r: 7 };
+const BRIDGE = { half: 9, deck: 1.1, height: 1.1 };
+const RUIN = { x: -18, z: -14 };
+const DETECT_R = 15;
+const MAX_ITEMS = 120;
+const MAX_CLIENTS = 7;
+const NET_MS = 50;
+const ITEM_TYPES = ['jumppad', 'campfire', 'crate', 'coin'];
+const EQUIPMENT = ['none', 'jetpack', 'boots', 'hat'];
+const BLOCK_R = { crate: 0.8, campfire: 0.65 };
+const COLORS = [0xff5c7a, 0x4cd7ff, 0xffd23f, 0x8cff66, 0xc58bff, 0xff9f43, 0x3dffd0, 0xff7be5];
+
+function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+function isNum(v) { return typeof v === 'number' && Number.isFinite(v); }
+function round2(v) { return Math.round(v * 100) / 100; }
+function dist2d(ax, az, bx, bz) { return Math.hypot(ax - bx, az - bz); }
+function cssColor(c) { return '#' + c.toString(16).padStart(6, '0'); }
+function cleanName(n) {
+  const s = typeof n === 'string' ? n.trim().slice(0, 16) : '';
+  return s || 'Spieler';
+}
+/* Fester Zufallsgenerator: Jeder Spieler erzeugt exakt dieselbe Insel. */
+function makeRng(seed) {
+  return function () {
+    seed = (seed + 0x6D2B79F5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const worldRng = makeRng(1337);
+
+/* ===================== Renderer, Szene, Licht ===================== */
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.insertBefore(renderer.domElement, document.body.firstChild);
+const canvas = renderer.domElement;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x9ed8f5);
+scene.fog = new THREE.FogExp2(0x9ed8f5, 0.0065);
+
+const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 600);
+camera.position.set(0, 20, 34);
+camera.rotation.order = 'YXZ';
+
+scene.add(new THREE.AmbientLight(0xbfd6ff, 0.55));
+const sun = new THREE.DirectionalLight(0xffe2b0, 0.95);
+sun.position.set(35, 55, 25);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.left = -48;
+sun.shadow.camera.right = 48;
+sun.shadow.camera.top = 48;
+sun.shadow.camera.bottom = -48;
+sun.shadow.camera.near = 1;
+sun.shadow.camera.far = 150;
+sun.shadow.bias = -0.0006;
+scene.add(sun);
+
+/* ===================== Hilfen für Meshes ===================== */
+const materialCache = new Map();
+function mat(color, emissive) {
+  const key = color + '_' + (emissive || 0);
+  if (!materialCache.has(key)) {
+    materialCache.set(key, new THREE.MeshStandardMaterial({
+      color: color, emissive: emissive || 0x000000, roughness: 0.85, metalness: 0.05, flatShading: true
+    }));
+  }
+  return materialCache.get(key);
+}
+const geometryCache = new Map();
+function geo(key, factory) {
+  if (!geometryCache.has(key)) geometryCache.set(key, factory());
+  return geometryCache.get(key);
+}
+function boxG(w, h, d) { return geo('b' + [w, h, d].join(), () => new THREE.BoxGeometry(w, h, d)); }
+function cylG(a, b, h, s) { return geo('c' + [a, b, h, s].join(), () => new THREE.CylinderGeometry(a, b, h, s)); }
+function coneG(r, h, s) { return geo('k' + [r, h, s].join(), () => new THREE.ConeGeometry(r, h, s)); }
+function sphereG(r, w, h) { return geo('s' + [r, w, h].join(), () => new THREE.SphereGeometry(r, w, h)); }
+function rockG(r) { return geo('r' + r, () => new THREE.DodecahedronGeometry(r, 0)); }
+function mesh(geometry, material, x, y, z, parent) {
+  const m = new THREE.Mesh(geometry, material);
+  m.position.set(x, y, z);
+  m.castShadow = true;
+  m.receiveShadow = true;
+  (parent || scene).add(m);
+  return m;
+}
+
+/* ===================== Insel ===================== */
+const placeSurfaces = [];
+
+const grass = mesh(new THREE.CylinderGeometry(ISLAND_R, ISLAND_R, 1, 48), mat(0x62bd4a), 0, -0.5, 0);
+grass.castShadow = false;
+placeSurfaces.push(grass);
+mesh(new THREE.CylinderGeometry(ISLAND_R + 0.4, ISLAND_R + 3.5, 1.2, 40), mat(0xe8d08a), 0, -1.45, 0);
+mesh(new THREE.CylinderGeometry(ISLAND_R + 3, ISLAND_R - 12, 8, 24), mat(0x8a6a4b), 0, -6, 0);
+
+for (let i = 0; i < 260; i++) {
+  const a = worldRng() * Math.PI * 2;
+  const r = Math.sqrt(worldRng()) * (ISLAND_R - 1.5);
+  const x = Math.cos(a) * r, z = Math.sin(a) * r;
+  if (dist2d(x, z, POND.x, POND.z) < POND.r + 1.5 || (Math.abs(x - POND.x) < 10.5 && Math.abs(z - POND.z) < 2.5)) continue;
+  const tuft = mesh(coneG(0.12, 0.45, 4), mat(worldRng() > 0.5 ? 0x4ea83c : 0x78cc55), x, 0.2, z);
+  tuft.castShadow = false;
+  if (worldRng() > 0.85) {
+    mesh(sphereG(0.13, 6, 4), mat(worldRng() > 0.5 ? 0xfff08a : 0xff9ac0), x + 0.3, 0.2, z + 0.2).castShadow = false;
+  }
+}
+
+/* Ozean mit sanften Wellen */
+const oceanGeometry = new THREE.PlaneGeometry(700, 700, 90, 90);
+oceanGeometry.rotateX(-Math.PI / 2);
+const ocean = new THREE.Mesh(oceanGeometry, new THREE.MeshStandardMaterial({
+  color: 0x1f7fc4, roughness: 0.45, metalness: 0.15, flatShading: true
+}));
+ocean.position.y = -1.7;
+ocean.receiveShadow = true;
+scene.add(ocean);
+function updateOcean(t) {
+  const p = oceanGeometry.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    p.setY(i, Math.sin(p.getX(i) * 0.12 + t * 1.3) * 0.22 + Math.cos(p.getZ(i) * 0.15 + t) * 0.18);
+  }
+  p.needsUpdate = true;
+}
+
+/* Teich */
+const pondMesh = new THREE.Mesh(new THREE.CircleGeometry(POND.r, 40), new THREE.MeshStandardMaterial({
+  color: 0x35a7e8, roughness: 0.2, metalness: 0.2, transparent: true, opacity: 0.92
+}));
+pondMesh.rotation.x = -Math.PI / 2;
+pondMesh.position.set(POND.x, 0.03, POND.z);
+pondMesh.receiveShadow = true;
+scene.add(pondMesh);
+for (let i = 0; i < 46; i++) {
+  const a = (i / 46) * Math.PI * 2;
+  const x = POND.x + Math.cos(a) * (POND.r + 0.15);
+  const z = POND.z + Math.sin(a) * (POND.r + 0.15);
+  if (Math.abs(z - POND.z) < 1.9) continue;
+  const stone = mesh(rockG(0.45), mat(0x9a9a92), x, 0.08, z);
+  stone.scale.y = 0.55;
+  stone.rotation.y = worldRng() * 3;
+}
+
+/* Holzbrücke */
+function onBridgeDeck(x, z) {
+  return Math.abs(x - POND.x) <= BRIDGE.half && Math.abs(z - POND.z) <= BRIDGE.deck;
+}
+function bridgeHeight(dx) {
+  const u = dx / BRIDGE.half;
+  return Math.max(0, BRIDGE.height * (1 - u * u)) + 0.12;
+}
+function groundHeight(x, z) {
+  const dx = x - POND.x;
+  if (Math.abs(dx) <= BRIDGE.half && Math.abs(z - POND.z) <= 1.6) return bridgeHeight(dx);
+  return 0;
+}
+(function buildBridge() {
+  const planks = 24;
+  const step = (BRIDGE.half * 2) / planks;
+  for (let i = 0; i < planks; i++) {
+    const dx = -BRIDGE.half + step * (i + 0.5);
+    const plank = mesh(boxG(step * 0.94, 0.16, 3.2), mat(i % 2 ? 0xa8743f : 0x966534),
+      POND.x + dx, bridgeHeight(dx) - 0.08, POND.z);
+    plank.rotation.z = Math.atan(-2 * BRIDGE.height * dx / (BRIDGE.half * BRIDGE.half));
+    placeSurfaces.push(plank);
+  }
+  [-1.55, 1.55].forEach(side => {
+    for (let i = 0; i <= 8; i++) {
+      const dx = -BRIDGE.half + 0.4 + i * ((BRIDGE.half * 2 - 0.8) / 8);
+      mesh(boxG(0.18, 1, 0.18), mat(0x6e4723), POND.x + dx, bridgeHeight(dx) + 0.4, POND.z + side);
+      if (i < 8) {
+        const next = dx + (BRIDGE.half * 2 - 0.8) / 8;
+        const y1 = bridgeHeight(dx), y2 = bridgeHeight(next);
+        const rail = mesh(boxG(Math.hypot(next - dx, y2 - y1), 0.13, 0.13), mat(0x7d5229),
+          POND.x + (dx + next) / 2, (y1 + y2) / 2 + 0.9, POND.z + side);
+        rail.rotation.z = Math.atan2(y2 - y1, next - dx);
+      }
+    }
+  });
+})();
+
+/* Feste Hindernisse als Kreise */
+const obstacles = [];
+function addObstacle(x, z, r) { obstacles.push({ x: x, z: z, r: r }); }
+
+/* Steinruine */
+(function buildRuin() {
+  const floor = mesh(cylG(6, 6.2, 0.12, 10), mat(0xa7a595), RUIN.x, 0.04, RUIN.z);
+  floor.castShadow = false;
+  placeSurfaces.push(floor);
+  const pillars = [[-4, -3, 4.2], [0, -4.5, 2.4], [4, -3, 3.6], [-4.5, 2, 1.5], [4.5, 2.2, 4.4]];
+  pillars.forEach(p => {
+    const x = RUIN.x + p[0], z = RUIN.z + p[1];
+    mesh(cylG(0.65, 0.75, p[2], 8), mat(0x8f8d82), x, p[2] / 2, z);
+    mesh(boxG(1.6, 0.35, 1.6), mat(0x7d7b72), x, p[2] + 0.15, z);
+    addObstacle(x, z, 0.95);
+  });
+  for (let i = 0; i < 4; i++) {
+    const x = RUIN.x - 2.4 + i * 1.6, z = RUIN.z - 1.2;
+    const h = [1.9, 1.2, 0.8, 1.5][i];
+    mesh(boxG(1.5, h, 0.8), mat(i % 2 ? 0x98968a : 0x86847a), x, h / 2, z);
+    addObstacle(x, z, 0.85);
+  }
+  const fallen = mesh(cylG(0.5, 0.5, 2.6, 8), mat(0x8f8d82), RUIN.x + 1.5, 0.5, RUIN.z + 3.2);
+  fallen.rotation.z = Math.PI / 2;
+  addObstacle(RUIN.x + 0.7, RUIN.z + 3.2, 0.8);
+  addObstacle(RUIN.x + 2.3, RUIN.z + 3.2, 0.8);
+})();
+
+/* Bäume und Felsen */
+function spotIsFree(x, z, r) {
+  if (Math.hypot(x, z) < 7) return false;
+  if (Math.hypot(x, z) > ISLAND_R - 3) return false;
+  if (dist2d(x, z, POND.x, POND.z) < POND.r + 2.5) return false;
+  if (Math.abs(x - POND.x) < BRIDGE.half + 3.5 && Math.abs(z - POND.z) < 4) return false;
+  if (dist2d(x, z, RUIN.x, RUIN.z) < 8) return false;
+  return obstacles.every(o => dist2d(x, z, o.x, o.z) > o.r + r + 2.2);
+}
+function scatter(count, radius, build) {
+  let made = 0;
+  for (let tries = 0; tries < 1500 && made < count; tries++) {
+    const x = (worldRng() * 2 - 1) * ISLAND_R;
+    const z = (worldRng() * 2 - 1) * ISLAND_R;
+    if (!spotIsFree(x, z, radius)) continue;
+    build(x, z);
+    addObstacle(x, z, radius);
+    made++;
+  }
+}
+scatter(34, 0.7, (x, z) => {
+  const tree = new THREE.Group();
+  tree.position.set(x, 0, z);
+  const s = 0.8 + worldRng() * 0.6;
+  tree.scale.setScalar(s);
+  tree.rotation.y = worldRng() * Math.PI;
+  mesh(cylG(0.25, 0.4, 1.8, 6), mat(0x7a4e2a), 0, 0.9, 0, tree);
+  if (worldRng() > 0.4) {
+    mesh(coneG(1.5, 2, 7), mat(0x2f8f46), 0, 2.4, 0, tree);
+    mesh(coneG(1.15, 1.7, 7), mat(0x38a552), 0, 3.4, 0, tree);
+    mesh(coneG(0.75, 1.3, 7), mat(0x48bb60), 0, 4.3, 0, tree);
+  } else {
+    mesh(rockG(1.35), mat(0x55ad3d), 0, 2.7, 0, tree);
+    mesh(rockG(0.9), mat(0x68c04a), 0.6, 3.6, 0.2, tree);
+  }
+  scene.add(tree);
+});
+scatter(16, 1.1, (x, z) => {
+  const rock = mesh(rockG(1.1), mat(worldRng() > 0.5 ? 0x8c9096 : 0x777d85), x, 0.45, z);
+  rock.scale.set(0.8 + worldRng() * 0.25, 0.6 + worldRng() * 0.4, 0.8 + worldRng() * 0.25);
+  rock.rotation.y = worldRng() * 3;
+});
+
+/* Wolken */
+const clouds = [];
+for (let i = 0; i < 9; i++) {
+  const cloud = new THREE.Group();
+  for (let j = 0; j < 4; j++) {
+    const puff = mesh(rockG(2.2), mat(0xffffff, 0x555555), j * 2.4 - 3.6, worldRng(), worldRng() * 2, cloud);
+    puff.castShadow = false;
+    puff.scale.setScalar(0.7 + worldRng() * 0.6);
+  }
+  cloud.position.set(worldRng() * 200 - 100, 32 + worldRng() * 10, worldRng() * 200 - 100);
+  scene.add(cloud);
+  clouds.push(cloud);
+}
+
