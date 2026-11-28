@@ -280,19 +280,48 @@ function updateHostStatus() {
   updateNetworkQuality();
 }
 
-function hostRoom() {
-  if (net.mode !== 'local' || !peerAvailable()) return;
-  const session = ++net.session;
-  net.mode = 'hosting';
-  net.isHost = true;
-  setStatus('Erstelle Raum...');
-  updateNetButtons();
-  const peer = new Peer();
+const ROOM_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+function makeRoomCode() {
+  let code = '';
+  for (let i = 0; i < 6; i++) {
+    code += ROOM_CODE_CHARS[Math.floor(Math.random() * ROOM_CODE_CHARS.length)];
+  }
+  return code;
+}
+
+function formatRoomCode(code) {
+  return /^[A-Z0-9]{6}$/.test(code) ? code.slice(0, 3) + '-' + code.slice(3) : code;
+}
+
+function normalizeRoomCode(value) {
+  const raw = String(value || '').trim();
+  const compact = raw.replace(/[\s-]/g, '');
+  /* Keep older, automatically generated PeerJS IDs working as well. */
+  if (/^[A-Za-z0-9]{6}$/.test(compact) && /^[A-Za-z0-9]{3}\s*-?\s*[A-Za-z0-9]{3}$/.test(raw)) {
+    return compact.toUpperCase();
+  }
+  return raw;
+}
+
+function createHostPeer(session, attempt) {
+  if (session !== net.session) return;
+  const code = makeRoomCode();
+  let peer;
+  try {
+    peer = new Peer(code);
+  } catch (err) {
+    toast('Host konnte nicht erstellt werden.');
+    leaveSession('Verbindung getrennt');
+    return;
+  }
   net.peer = peer;
+  let opened = false;
 
   peer.on('open', id => {
     if (session !== net.session) return;
-    ui.hostId.value = id;
+    opened = true;
+    ui.hostId.value = formatRoomCode(id);
     ui.hostBox.style.display = 'block';
     updateHostStatus();
   });
@@ -309,9 +338,29 @@ function hostRoom() {
   });
   peer.on('error', err => {
     if (session !== net.session) return;
+    if (err && err.type === 'unavailable-id' && !opened) {
+      peer.destroy();
+      if (attempt < 9) {
+        createHostPeer(session, attempt + 1);
+      } else {
+        toast('Kein freier Kurzcode gefunden. Bitte erneut versuchen.');
+        leaveSession('Verbindung getrennt');
+      }
+      return;
+    }
     toast(describePeerError(err));
-    if (!ui.hostId.value || peer.destroyed) leaveSession('Verbindung getrennt');
+    if (!opened || peer.destroyed) leaveSession('Verbindung getrennt');
   });
+}
+
+function hostRoom() {
+  if (net.mode !== 'local' || !peerAvailable()) return;
+  const session = ++net.session;
+  net.mode = 'hosting';
+  net.isHost = true;
+  setStatus('Erstelle Kurzcode...');
+  updateNetButtons();
+  createHostPeer(session, 0);
 }
 
 function nextColor() {
@@ -407,10 +456,10 @@ function handleClientMessage(entry, data) {
 function joinRoom(isReconnect) {
   if (net.mode !== 'local' || !peerAvailable()) return;
   if (!isReconnect) reconnectAttempts = 0;
-  const hostId = ui.join.value.trim();
+  const hostId = normalizeRoomCode(ui.join.value);
   net.lastHostId = hostId;
   if (!hostId) {
-    toast('Bitte zuerst eine Host-ID einfügen.');
+    toast('Bitte zuerst einen Raumcode eingeben.');
     return;
   }
   const session = ++net.session;
