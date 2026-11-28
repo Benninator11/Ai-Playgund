@@ -170,3 +170,10 @@ Dieses Projekt steht unter der [MIT-Lizenz](LICENSE).
 Auf der Insel starten automatisch zeitlich begrenzte Ereignisse. Dazu gehören Kristallregen, Schatzjagd, Energiewelle, Sternenpfad und Signaljagd. Jedes Event zeigt Ziel, Fortschritt, Restzeit und Belohnung im Spiele-Menü. Wer das Ziel rechtzeitig erreicht, erhält zusätzliche XP und Münzen. Während eines Events können passende Bonus-Items auf der Insel erscheinen.
 
 Im Multiplayer verwaltet der Host die Events; Status, Fortschritt und Belohnungen werden mit den Clients synchronisiert.
+
+
+## Mehrere KI-Bewohner und Langzeit-Spiel
+
+Neben dem zentralen KI-Player leben drei weitere autonome Bewohner auf der Insel: Nova, Pixel und Kira. Sie haben unterschiedliche Interessen, suchen eigenständig Items und Orientierungspunkte und besitzen eigene Bewegungsziele. Wenn sie einander oder den zentralen KI-Player sehen, können sie sich treffen, Gespräche führen und Freundschaften aufbauen. Zwei Bewohner können nach einem Gespräch gemeinsam zu einem Ziel aufbrechen. Gespräche und Bewohnerpositionen werden im Multiplayer vom Host synchronisiert.
+
+Die Insel-Chronik speichert die Spielzeit, KI-Gespräche, abgeschlossene Events, erkundete Gebiete und seltene Funde lokal im Browser. Langzeit-Ränge werden nach einer, drei, sechs und zwölf Stunden freigeschaltet. Event-Reihenfolgen wechseln zufällig; ein Freundschafts-Event fordert die KI-Bewohner zusätzlich zum Austausch auf.
