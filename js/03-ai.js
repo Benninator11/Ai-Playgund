@@ -327,6 +327,7 @@ function rememberCurrentZone() {
   ai.lastZone = key;
   const previous = ai.visitedZones.get(key) || { visits: 0, lastSeen: 0 };
   ai.visitedZones.set(key, { visits: previous.visits + 1, lastSeen: ai.simTime });
+  if (!previous.visits) recordMissionProgress('explore', 1);
   if (ai.visitedZones.size > 180) {
     const oldest = Array.from(ai.visitedZones.entries()).sort((a, b) => a[1].lastSeen - b[1].lastSeen)[0];
     if (oldest) ai.visitedZones.delete(oldest[0]);
@@ -403,25 +404,162 @@ const SEEK_TEXT = {
   medkit: 'Ein Medkit! Das kann ich gut gebrauchen.',
   star: 'Ein XP-Stern! Den sammle ich ein.',
   speed: 'Ein Speed-Orb! Damit werde ich schneller.',
-  shield: 'Ein Schild-Orb! Das schützt mich am Vulkan.'
+  shield: 'Ein Schild-Orb! Das schützt mich am Vulkan.',
+  batteryPack: 'Ein Batteriepack! Damit lade ich meinen Akku ordentlich auf.',
+  heartCrystal: 'Ein Herz-Kristall! Den hebe ich für meine Gesundheit auf.',
+  megaStar: 'Wow, ein Mega-Stern! Das gibt richtig viele Erfahrungspunkte.',
+  goldChest: 'Eine Schatztruhe! Was da wohl alles drin ist?',
+  coinMagnet: 'Ein Münzmagnet! Damit erwische ich Münzen viel leichter.',
+  doubleXP: 'Ein Doppel-XP-Kristall! Jetzt lohnt sich jede Entdeckung.',
+  jumpBoost: 'Ein Sprung-Booster! Damit komme ich höher hinaus.',
+  repairDrone: 'Eine Reparaturdrohne! Die kann mich wieder fit machen.',
+  turboBattery: 'Eine Turbo-Batterie! Energie und Tempo auf einmal.',
+  sunShard: 'Ein Sonnenfragment! Es fühlt sich voller Energie an.',
+  moonShard: 'Ein Mondsplitter! Ein kleiner Schutz für schwierige Wege.',
+  luckCharm: 'Ein Glücksbringer! Vielleicht bringt er mir extra Münzen.',
+  radarPulse: 'Ein Radarimpuls! Ich kann weiter entfernte Dinge entdecken.',
+  teleportRune: 'Eine Teleport-Rune! Mal sehen, wohin sie mich bringt.',
+  frostShield: 'Ein Frostschild! Damit bin ich länger geschützt.',
+  springCoil: 'Eine Sprungfeder! Los geht der Hüpfer!',
+  mysteryBox: 'Eine geheimnisvolle Kiste! Ich bin gespannt auf die Überraschung.',
+  emerald: 'Ein seltener Smaragd! Der ist bestimmt etwas wert.',
+  energyFlower: 'Eine Energieblume! Ihre Kraft kann ich gut gebrauchen.',
+  timeCrystal: 'Ein Zeitkristall! Er verlangsamt gefährliche Momente.'
 };
 
 const ITEM_UTILITY = {
-  balanced: { coin: 1.6, jumppad: 1.2, campfire: 1.35, crate: 0.85, beacon: 1.75, energy: 1.4, medkit: 2.0, star: 1.45, speed: 1.15, shield: 1.3 },
-  explorer: { coin: 1.0, jumppad: 1.45, campfire: 1.0, crate: 0.8, beacon: 2.8, energy: 1.35, medkit: 1.8, star: 1.8, speed: 1.4, shield: 1.2 },
-  collector: { coin: 3.2, jumppad: 0.8, campfire: 1.1, crate: 0.55, beacon: 1.0, energy: 1.5, medkit: 2.1, star: 2.3, speed: 1.0, shield: 0.9 },
-  curious: { coin: 1.2, jumppad: 1.6, campfire: 1.1, crate: 1.2, beacon: 2.4, energy: 2.0, medkit: 2.0, star: 2.1, speed: 1.5, shield: 1.5 }
+  balanced: { coin: 1.6, jumppad: 1.2, campfire: 1.35, crate: 0.85, beacon: 1.75, energy: 1.4, medkit: 2.0, star: 1.45, speed: 1.15, shield: 1.3, batteryPack: 1.7, heartCrystal: 2.0, megaStar: 1.9, goldChest: 1.8, coinMagnet: 1.35, doubleXP: 1.6, jumpBoost: 1.2, repairDrone: 1.8, turboBattery: 1.5, sunShard: 1.4, moonShard: 1.2, luckCharm: 1.4, radarPulse: 1.5, teleportRune: 1.25, frostShield: 1.35, springCoil: 1.3, mysteryBox: 1.8, emerald: 1.6, energyFlower: 1.5, timeCrystal: 1.4 },
+  explorer: { coin: 1.0, jumppad: 1.45, campfire: 1.0, crate: 0.8, beacon: 2.8, energy: 1.35, medkit: 1.8, star: 1.8, speed: 1.4, shield: 1.2, batteryPack: 1.5, heartCrystal: 1.7, megaStar: 1.8, goldChest: 1.4, coinMagnet: 1.2, doubleXP: 1.7, jumpBoost: 1.6, repairDrone: 1.5, turboBattery: 1.7, sunShard: 1.4, moonShard: 1.2, luckCharm: 1.2, radarPulse: 2.4, teleportRune: 1.8, frostShield: 1.3, springCoil: 1.8, mysteryBox: 1.7, emerald: 1.3, energyFlower: 1.4, timeCrystal: 1.5 },
+  collector: { coin: 3.2, jumppad: 0.8, campfire: 1.1, crate: 0.55, beacon: 1.0, energy: 1.5, medkit: 2.1, star: 2.3, speed: 1.0, shield: 0.9, batteryPack: 1.4, heartCrystal: 1.5, megaStar: 2.8, goldChest: 3.0, coinMagnet: 2.4, doubleXP: 2.5, jumpBoost: 0.9, repairDrone: 1.4, turboBattery: 1.3, sunShard: 2.0, moonShard: 0.9, luckCharm: 2.5, radarPulse: 1.0, teleportRune: 0.8, frostShield: 0.9, springCoil: 0.9, mysteryBox: 2.7, emerald: 2.8, energyFlower: 1.3, timeCrystal: 1.0 },
+  curious: { coin: 1.2, jumppad: 1.6, campfire: 1.1, crate: 1.2, beacon: 2.4, energy: 2.0, medkit: 2.0, star: 2.1, speed: 1.5, shield: 1.5, batteryPack: 1.8, heartCrystal: 1.6, megaStar: 2.3, goldChest: 1.9, coinMagnet: 1.7, doubleXP: 2.1, jumpBoost: 1.9, repairDrone: 1.7, turboBattery: 1.8, sunShard: 1.9, moonShard: 1.6, luckCharm: 1.7, radarPulse: 2.3, teleportRune: 2.1, frostShield: 1.6, springCoil: 1.8, mysteryBox: 2.8, emerald: 2.1, energyFlower: 2.0, timeCrystal: 1.7 }
 };
 
 const ITEM_BASE_VALUE = {
   coin: 1.8, jumppad: 1.0, campfire: 1.4, crate: 0.5, beacon: 2.8,
-  energy: 2.5, medkit: 2.7, star: 2.9, speed: 1.3, shield: 1.7
+  energy: 2.5, medkit: 2.7, star: 2.9, speed: 1.3, shield: 1.7,
+  batteryPack: 2.5, heartCrystal: 2.4, megaStar: 3.1, goldChest: 3.0, coinMagnet: 1.9,
+  doubleXP: 2.7, jumpBoost: 1.8, repairDrone: 2.4, turboBattery: 2.2, sunShard: 2.2,
+  moonShard: 1.8, luckCharm: 2.0, radarPulse: 2.0, teleportRune: 1.8, frostShield: 2.0,
+  springCoil: 1.8, mysteryBox: 2.8, emerald: 2.8, energyFlower: 2.0, timeCrystal: 1.9
 };
 
-/* Bewertet jedes Ziel nach Nutzen, Dringlichkeit, Lernerfahrung, Entfernung und Risiko. */
+
+const AI_MISSIONS = [
+  { id: 'collect', title: 'Sammlerauftrag', description: 'Sammle 5 Items ein', event: 'collect', target: 5, rewardXP: 20, rewardCoins: 3 },
+  { id: 'explore', title: 'Inselerkundung', description: 'Besuche 4 neue Gebiete', event: 'explore', target: 4, rewardXP: 25, rewardCoins: 2 },
+  { id: 'beacon', title: 'Signaljäger', description: 'Analysiere 2 Signal-Beacons', event: 'beacon', target: 2, rewardXP: 30, rewardCoins: 4 },
+  { id: 'survive', title: 'Durchhalten', description: 'Bleibe 45 Sekunden auf den Beinen', event: 'survive', target: 45, rewardXP: 25, rewardCoins: 3 }
+];
+
+function awardAIExperience(amount) {
+  const multiplier = ai.xpBoostUntil > ai.simTime ? 2 : 1;
+  ai.xp += Math.round(amount * multiplier);
+}
+
+function getAIMissionStatus() {
+  const mission = AI_MISSIONS[ai.missionIndex % AI_MISSIONS.length];
+  const progress = mission.event === 'survive' ? Math.min(mission.target, ai.missionProgress) : Math.min(mission.target, Math.floor(ai.missionProgress));
+  return {
+    mission: mission,
+    progress: progress,
+    target: mission.target,
+    percent: Math.min(100, progress / mission.target * 100),
+    completed: ai.missionCompleted
+  };
+}
+
+function recordMissionProgress(event, amount) {
+  const mission = AI_MISSIONS[ai.missionIndex % AI_MISSIONS.length];
+  if (!mission || mission.event !== event) return;
+  ai.missionProgress += amount || 1;
+  if (ai.missionProgress + 0.0001 < mission.target) return;
+  awardAIExperience(mission.rewardXP);
+  ai.coins += mission.rewardCoins;
+  ai.missionCompleted++;
+  ai.missionIndex = (ai.missionIndex + 1) % AI_MISSIONS.length;
+  ai.missionProgress = 0;
+  const next = AI_MISSIONS[ai.missionIndex];
+  think('Aufgabe geschafft! +' + mission.rewardXP + ' XP und +' + mission.rewardCoins + ' Münzen. Als Nächstes: ' + next.title + '.');
+}
+
+function updateMissionProgress(dt) {
+  const mission = AI_MISSIONS[ai.missionIndex % AI_MISSIONS.length];
+  if (mission && mission.event === 'survive' && ai.health > 0) recordMissionProgress('survive', dt);
+}
+
+/* Die Welt startet mit allen Item-Arten und füllt eingesammelte Objekte langsam nach. */
+const WORLD_ITEM_TARGET = 40;
+let worldItemSpawningEnabled = true;
+let worldItemSpawnTimer = 6;
+const WORLD_ITEM_POOL = [
+  'coin','coin','coin','star','star','energy','energy','medkit','batteryPack','heartCrystal',
+  'megaStar','goldChest','mysteryBox','emerald','energyFlower','speed','shield','beacon',
+  'doubleXP','coinMagnet','radarPulse','sunShard','moonShard','jumpBoost','repairDrone',
+  'turboBattery','luckCharm','frostShield','timeCrystal','teleportRune','springCoil'
+];
+
+function findWorldItemPosition() {
+  for (let attempt = 0; attempt < 110; attempt++) {
+    const angle = Math.random() * Math.PI * 2;
+    const radius = 14 + Math.sqrt(Math.random()) * (WALK_R - 25);
+    const x = Math.cos(angle) * radius;
+    const z = Math.sin(angle) * radius;
+    if (dist2d(x, z, ai.x, ai.z) < 9) continue;
+    if (AI_HAZARDS.some(zone => dist2d(x, z, zone.x, zone.z) < zone.radius + 8)) continue;
+    if (!walkableStatic(x, z) || placementError('coin', x, z)) continue;
+    return { x: round2(x), z: round2(z) };
+  }
+  return null;
+}
+
+function spawnWorldItem(type) {
+  if (!ITEM_TYPES.includes(type) || items.size >= MAX_ITEMS) return false;
+  const position = findWorldItemPosition();
+  if (!position || placementError(type, position.x, position.z)) return false;
+  createItem(nextItemId++, type, position.x, position.z);
+  return true;
+}
+
+function seedStarterItems() {
+  if (!isAuthority() || items.size) return 0;
+  let created = 0;
+  ITEM_TYPES.forEach(type => { if (spawnWorldItem(type)) created++; });
+  for (let i = 0; i < 10 && items.size < WORLD_ITEM_TARGET; i++) {
+    const type = WORLD_ITEM_POOL[Math.floor(Math.random() * WORLD_ITEM_POOL.length)];
+    if (spawnWorldItem(type)) created++;
+  }
+  worldItemSpawningEnabled = true;
+  worldItemSpawnTimer = 7;
+  return created;
+}
+
+function tickWorldItemSpawns(dt) {
+  if (!worldItemSpawningEnabled || !isAuthority() || items.size >= WORLD_ITEM_TARGET || items.size >= MAX_ITEMS) return;
+  worldItemSpawnTimer -= dt;
+  if (worldItemSpawnTimer > 0) return;
+  const type = WORLD_ITEM_POOL[Math.floor(Math.random() * WORLD_ITEM_POOL.length)];
+  spawnWorldItem(type);
+  worldItemSpawnTimer = 6 + Math.random() * 5;
+}
+
+function repopulateWorldItems() {
+  if (!isAuthority()) return 0;
+  worldItemSpawningEnabled = true;
+  if (!items.size) return seedStarterItems();
+  let created = 0;
+  for (let i = 0; i < 12 && items.size < WORLD_ITEM_TARGET; i++) {
+    const type = WORLD_ITEM_POOL[Math.floor(Math.random() * WORLD_ITEM_POOL.length)];
+    if (spawnWorldItem(type)) created++;
+  }
+  worldItemSpawnTimer = 5;
+  return created;
+}
+
+/* Bewertet jedes Ziel nach Nutzen, Dringlichkeit, Lernerfahrung, Entfernung und Risiko. *//* Bewertet jedes Ziel nach Nutzen, Dringlichkeit, Lernerfahrung, Entfernung und Risiko. */
 function scoreItemTarget(item) {
   const distance = dist2d(ai.x, ai.z, item.x, item.z);
-  if (distance > DETECT_R + 24) return -Infinity;
+  const detectionRange = ai.radarUntil > ai.simTime ? DETECT_R + 26 : DETECT_R + 24;
+  if (distance > detectionRange) return -Infinity;
   if (item.type === 'medkit' && ai.health >= 96) return -Infinity;
   if (item.type === 'energy' && ai.energy >= 94) return -Infinity;
   if (item.type === 'campfire' && ai.energy >= 94) return -Infinity;
@@ -435,14 +573,14 @@ function scoreItemTarget(item) {
     : 1.25;
   const repeatPenalty = Math.min(3.5, memory.visits * 1.05);
   const learnedInterest = clamp(ai.preferences[item.type] || 0, -3, 5) * 0.55;
-  const healthNeed = item.type === 'medkit' ? Math.max(0, AI_MAX_HEALTH - ai.health) * 0.18 : 0;
-  const energyNeed = (item.type === 'energy' || item.type === 'campfire')
+  const healthNeed = ['medkit','heartCrystal','repairDrone'].includes(item.type) ? Math.max(0, AI_MAX_HEALTH - ai.health) * 0.18 : 0;
+  const energyNeed = ['energy','campfire','batteryPack','repairDrone','turboBattery','sunShard','energyFlower'].includes(item.type)
     ? Math.max(0, 70 - ai.energy) * 0.18 : 0;
 
   const nearestHazard = AI_HAZARDS.reduce((best, zone) =>
     Math.min(best, dist2d(ai.x, ai.z, zone.x, zone.z)), Infinity);
-  const shieldNeed = item.type === 'shield' && !ai.shieldActive && nearestHazard < 38
-    ? (38 - nearestHazard) * 0.16 + 2.2 : 0;
+  const shieldNeed = ['shield','moonShard','frostShield'].includes(item.type) && !ai.shieldActive && nearestHazard < 45
+    ? (45 - nearestHazard) * 0.14 + 2.2 : 0;
 
   let hazardPenalty = 0;
   if (!ai.shieldActive) {
@@ -469,7 +607,7 @@ function scanForItems(allowReplace, survivalOnly) {
 
   for (const it of items.values()) {
     if (it.id === ai.targetId) continue;
-    if (survivalOnly && !['energy', 'campfire', 'medkit'].includes(it.type)) continue;
+    if (survivalOnly && !['energy', 'campfire', 'medkit', 'batteryPack', 'heartCrystal', 'repairDrone', 'turboBattery', 'energyFlower', 'sunShard'].includes(it.type)) continue;
     if ((ai.cooldowns.get(it.id) || 0) > ai.simTime) continue;
     const utility = scoreItemTarget(it);
     if (!Number.isFinite(utility)) continue;
@@ -508,8 +646,9 @@ function rewardPreference(type, amount) {
 }
 
 function collectCoin(item) {
-  ai.coins++;
-  ai.xp += 5;
+  ai.coins += ai.luckCharmUntil > ai.simTime ? 2 : 1;
+  awardAIExperience(5);
+  recordMissionProgress('collect', 1);
   rewardPreference('coin', 0.35);
   ai.memory.set(item.id, { visits: 1, lastVisit: ai.simTime });
   for (let i = 0; i < 16; i++) spawnParticle(item.x, ai.y + 1, item.z, 0xffd23f, 1 + Math.random() * 2, 0.8);
@@ -517,56 +656,154 @@ function collectCoin(item) {
   startIdle(1.2, 'Münze eingesammelt! Jetzt habe ich ' + ai.coins + '.');
 }
 
+function collectSpecialItem(item) {
+  let message = 'Das ist ein toller Fund!';
+  switch (item.type) {
+    case 'batteryPack':
+      ai.energy = Math.min(100, ai.energy + 45); awardAIExperience(4); message = 'Batteriepack! +45 Energie.'; break;
+    case 'heartCrystal':
+      ai.health = Math.min(AI_MAX_HEALTH, ai.health + 35); awardAIExperience(4); message = 'Herz-Kristall! +35 HP.'; break;
+    case 'megaStar':
+      awardAIExperience(30); message = 'Mega-Stern! +30 XP.'; break;
+    case 'goldChest':
+      ai.coins += 5; awardAIExperience(10); message = 'Schatztruhe! +5 Münzen und +10 XP.'; break;
+    case 'coinMagnet':
+      ai.coinMagnetUntil = ai.simTime + 25; message = 'Münzmagnet aktiv! Ich sammle Münzen aus größerer Entfernung.'; break;
+    case 'doubleXP':
+      ai.xpBoostUntil = ai.simTime + 25; message = 'Doppel-XP aktiv! 25 Sekunden lang doppelte Erfahrung.'; break;
+    case 'jumpBoost':
+      ai.jumpBoostUntil = ai.simTime + 20; message = 'Sprung-Booster aktiv! Meine Sprünge werden höher.'; break;
+    case 'repairDrone':
+      ai.health = Math.min(AI_MAX_HEALTH, ai.health + 20);
+      ai.energy = Math.min(100, ai.energy + 20);
+      awardAIExperience(5); message = 'Reparaturdrohne! +20 HP und +20 Energie.'; break;
+    case 'turboBattery':
+      ai.energy = Math.min(100, ai.energy + 25);
+      ai.speedBoostUntil = Math.max(ai.speedBoostUntil, ai.simTime + 16);
+      message = 'Turbo-Batterie! +25 Energie und 16 Sekunden Tempo-Boost.'; break;
+    case 'sunShard':
+      ai.energy = Math.min(100, ai.energy + 18); awardAIExperience(8); message = 'Sonnenfragment! +18 Energie und +8 XP.'; break;
+    case 'moonShard':
+      ai.shieldUntil = Math.max(ai.shieldUntil, ai.simTime + 12);
+      ai.shieldActive = true; ai.health = Math.min(AI_MAX_HEALTH, ai.health + 5);
+      message = 'Mondsplitter! 12 Sekunden Schutz und +5 HP.'; break;
+    case 'luckCharm':
+      ai.luckCharmUntil = ai.simTime + 30; message = 'Glücksbringer aktiv! Münzen bringen 30 Sekunden einen Bonus.'; break;
+    case 'radarPulse':
+      ai.radarUntil = ai.simTime + 25; message = 'Radarimpuls aktiv! Ich entdecke Items aus größerer Entfernung.'; break;
+    case 'teleportRune': {
+      let moved = false;
+      for (let i = 0; i < 45; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const radius = 12 + Math.random() * 24;
+        const x = clamp(ai.x + Math.cos(angle) * radius, -WALK_R + 2, WALK_R - 2);
+        const z = clamp(ai.z + Math.sin(angle) * radius, -WALK_R + 2, WALK_R - 2);
+        if (AI_HAZARDS.some(zone => dist2d(x, z, zone.x, zone.z) < zone.radius + 5)) continue;
+        if (walkable(x, z, null)) {
+          ai.x = x; ai.z = z; ai.path = []; ai.pathIndex = 0; ai.goal = null;
+          ai.targetId = null; ai.currentBuildingId = ''; moved = true; break;
+        }
+      }
+      message = moved ? 'Teleport-Rune! Ich bin an einem sicheren Ort gelandet.' : 'Die Rune findet gerade keinen sicheren Zielort.';
+      break;
+    }
+    case 'frostShield':
+      ai.shieldUntil = Math.max(ai.shieldUntil, ai.simTime + 30);
+      ai.shieldActive = true; message = 'Frostschild aktiviert! 30 Sekunden Schutz.'; break;
+    case 'springCoil':
+      awardAIExperience(3); message = 'Sprungfeder! Ein Extra-Sprung!'; break;
+    case 'mysteryBox': {
+      const reward = Math.floor(Math.random() * 4);
+      if (reward === 0) { ai.coins += 4; message = 'Mystery-Box: +4 Münzen!'; }
+      else if (reward === 1) { ai.energy = Math.min(100, ai.energy + 30); message = 'Mystery-Box: +30 Energie!'; }
+      else if (reward === 2) { ai.health = Math.min(AI_MAX_HEALTH, ai.health + 24); message = 'Mystery-Box: +24 HP!'; }
+      else { awardAIExperience(22); message = 'Mystery-Box: +22 XP!'; }
+      break;
+    }
+    case 'emerald':
+      ai.coins += 3; awardAIExperience(7); message = 'Smaragd! +3 Münzen und +7 XP.'; break;
+    case 'energyFlower':
+      ai.energy = Math.min(100, ai.energy + 28); awardAIExperience(4); message = 'Energieblume! +28 Energie.'; break;
+    case 'timeCrystal':
+      ai.slowTimeUntil = ai.simTime + 20; message = 'Zeitkristall aktiv! Gefahren richten 20 Sekunden weniger Schaden an.'; break;
+  }
+  rewardPreference(item.type, 0.4);
+  recordMissionProgress('collect', 1);
+  const colors = {
+    batteryPack:0x54e5ae,heartCrystal:0xff5478,megaStar:0xffe26b,goldChest:0xe4aa37,coinMagnet:0xf05a62,
+    doubleXP:0xc58bff,jumpBoost:0xb58aff,repairDrone:0x71e9d1,turboBattery:0x5de5ff,sunShard:0xffc94f,
+    moonShard:0x9ab8ff,luckCharm:0x75d65b,radarPulse:0x67e9ff,teleportRune:0x9f9bff,frostShield:0x9beaff,
+    springCoil:0x66e8a4,mysteryBox:0x9b75ef,emerald:0x42d98e,energyFlower:0x88efa8,timeCrystal:0xb897ff
+  };
+  for (let i = 0; i < 15; i++) {
+    spawnParticle(item.x, 1 + Math.random() * 0.5, item.z, colors[item.type] || 0xffffff, 0.9 + Math.random() * 1.7, 0.85);
+  }
+  removeItem(item.id);
+  if (item.type === 'springCoil') {
+    startIdle(0.5, message); ai.state = 'jump'; ai.vy = 21;
+  } else {
+    startIdle(0.85, message);
+  }
+}
+
 /* Löst die Interaktion aus, sobald die KI nah genug ist. */
 function tryInteract(item) {
   const d = dist2d(ai.x, ai.z, item.x, item.z);
   const ready = (ai.cooldowns.get(item.id) || 0) <= ai.simTime;
   const targeted = ai.targetId === item.id;
-  if (item.type === 'coin' && d < 1) {
+  if (item.type === 'coin' && d < (ai.coinMagnetUntil > ai.simTime ? 3.2 : 1)) {
     collectCoin(item);
     return true;
   }
   if (!ready) return false;
+  if (NEW_ITEM_TYPES.includes(item.type) && d < 1.65) {
+    collectSpecialItem(item);
+    return true;
+  }
   if (item.type === 'jumppad' && d < 1) {
     ai.cooldowns.set(item.id, ai.simTime + 20);
-    ai.xp += 2;
+    awardAIExperience(2);
     startIdle(1, 'Nutze Sprungpad! Juhuuu!');
     ai.state = 'jump';
-    ai.vy = 16;
+    ai.vy = ai.jumpBoostUntil > ai.simTime ? 21 : 16;
     item.shake = 0.6;
     return true;
   }
   if (item.type === 'energy' && d < 1.35) {
     ai.energy = Math.min(100, ai.energy + 34);
-    ai.xp += 6;
+    awardAIExperience(6);
     rewardPreference('energy', 0.45);
     for (let i = 0; i < 14; i++) spawnParticle(item.x, 1.2, item.z, 0x72ffc4, 1 + Math.random() * 1.8, 0.8);
+    recordMissionProgress('collect', 1);
     removeItem(item.id);
     startIdle(0.8, 'Energie aufgeladen! +6 XP.');
     return true;
   }
   if (item.type === 'medkit' && d < 1.5 && ai.health < AI_MAX_HEALTH) {
     ai.health = Math.min(AI_MAX_HEALTH, ai.health + 42);
-    ai.xp += 3;
+    awardAIExperience(3);
     rewardPreference('medkit', 0.4);
     for (let i = 0; i < 16; i++) spawnParticle(item.x, 1.1, item.z, 0xff617c, 1 + Math.random() * 1.7, 0.9);
+    recordMissionProgress('collect', 1);
     removeItem(item.id);
     startIdle(0.8, 'Medkit eingesammelt! Gesundheit wiederhergestellt.');
     return true;
   }
   if (item.type === 'star' && d < 1.4) {
-    ai.xp += 12;
+    awardAIExperience(12);
     rewardPreference('star', 0.35);
     for (let i = 0; i < 18; i++) spawnParticle(item.x, 1.4, item.z, 0xffe26b, 1 + Math.random() * 2, 1);
+    recordMissionProgress('collect', 1);
     removeItem(item.id);
     startIdle(0.8, '+12 XP! Ein Stern für meine Sammlung.');
     return true;
   }
   if (item.type === 'speed' && d < 1.4) {
     ai.speedBoostUntil = ai.simTime + 12;
-    ai.xp += 2;
+    awardAIExperience(2);
     rewardPreference('speed', 0.3);
     for (let i = 0; i < 14; i++) spawnParticle(item.x, 1.1, item.z, 0x5de5ff, 1 + Math.random() * 2, 0.8);
+    recordMissionProgress('collect', 1);
     removeItem(item.id);
     startIdle(0.6, 'Speed-Boost aktiv! Ich bin 12 Sekunden schneller.');
     return true;
@@ -577,16 +814,18 @@ function tryInteract(item) {
     ai.health = Math.min(AI_MAX_HEALTH, ai.health + 8);
     rewardPreference('shield', 0.35);
     for (let i = 0; i < 16; i++) spawnParticle(item.x, 1.1, item.z, 0x78aaff, 1 + Math.random() * 2, 0.9);
+    recordMissionProgress('collect', 1);
     removeItem(item.id);
     startIdle(0.6, 'Schild aktiviert! 15 Sekunden Schutz.');
     return true;
   }
   if (item.type === 'beacon' && targeted && d < 2.2) {
     ai.cooldowns.set(item.id, ai.simTime + 42);
-    ai.xp += 10;
+    awardAIExperience(10);
     rewardPreference('beacon', 0.5);
     const memory = ai.memory.get(item.id) || { visits: 0, lastVisit: 0 };
     ai.memory.set(item.id, { visits: memory.visits + 1, lastVisit: ai.simTime });
+    recordMissionProgress('beacon', 1);
     startIdle(2.4, 'Signal analysiert! +10 XP.');
     ai.state = 'inspect';
     ai.targetId = item.id;
@@ -727,7 +966,8 @@ function updateAIHealth(dt) {
   ai.currentHazard = hazard ? hazard.id : '';
 
   if (hazard && !ai.shieldActive) {
-    ai.health = Math.max(0, ai.health - dt * hazard.damage);
+    const timeFactor = ai.slowTimeUntil > ai.simTime ? 0.5 : 1;
+    ai.health = Math.max(0, ai.health - dt * hazard.damage * timeFactor);
     if (ai.heatNoticeTimer <= 0) {
       think('Achtung: ' + hazard.name + '! Ich nehme Schaden.');
       ai.heatNoticeTimer = 3.5;
@@ -772,13 +1012,14 @@ function updateAI(dt) {
   }
   ai.heatNoticeTimer = Math.max(0, ai.heatNoticeTimer - dt);
   updateAIHealth(dt);
+  updateMissionProgress(dt);
   const activeTarget = ai.targetId === null ? null : items.get(ai.targetId);
-  const headingForRecharge = activeTarget && ['energy', 'campfire', 'medkit'].includes(activeTarget.type);
+  const headingForRecharge = activeTarget && ['energy', 'campfire', 'medkit', 'batteryPack', 'heartCrystal', 'repairDrone', 'turboBattery', 'energyFlower', 'sunShard'].includes(activeTarget.type);
   if (ai.energy <= 8 && !['jump', 'warm', 'rest'].includes(ai.state) && !headingForRecharge) {
     const foundSurvivalItem = scanForItems(false, true);
     const survivalTarget = ai.targetId === null ? null : items.get(ai.targetId);
     if (!foundSurvivalItem || !survivalTarget ||
-        !['energy', 'campfire', 'medkit'].includes(survivalTarget.type)) {
+        !['energy', 'campfire', 'medkit', 'batteryPack', 'heartCrystal', 'repairDrone', 'turboBattery', 'energyFlower', 'sunShard'].includes(survivalTarget.type)) {
       ai.path = [];
       ai.goal = null;
       ai.targetId = null;
@@ -819,7 +1060,7 @@ function updateAI(dt) {
     if (!items.has(ai.targetId)) startIdle(0.8, 'Nanu, wo ist das Feuer hin?');
     else if (ai.timer <= 0) {
       ai.energy = Math.min(100, ai.energy + 38);
-      ai.xp += 3;
+      awardAIExperience(3);
       startIdle(0.8, 'Akku am Lagerfeuer geladen! +3 XP.');
     }
   } else if (ai.state === 'rest') {
@@ -842,7 +1083,7 @@ function updateAI(dt) {
         ai.pathIndex = 0;
         ai.timer = building.visitSeconds;
         ai.moving = false;
-        ai.xp += 2;
+        awardAIExperience(2);
         think(building.enterText);
         for (let i = 0; i < 8; i++) {
           spawnParticle(ai.x, ai.y + 1.2, ai.z, 0x8deaff, 0.7 + Math.random(), 0.75);
@@ -961,19 +1202,28 @@ function resetAI() {
   ai.shieldUntil = 0;
   ai.shieldActive = false;
   ai.speedBoostUntil = 0;
+  ai.coinMagnetUntil = 0; ai.xpBoostUntil = 0; ai.jumpBoostUntil = 0; ai.luckCharmUntil = 0;
+  ai.radarUntil = 0; ai.slowTimeUntil = 0;
   ai.heatNoticeTimer = 0;
   ai.currentHazard = '';
   ai.hazardEscapeTimer = 0;
   ai.currentBuildingId = '';
   ai.buildingVisits.clear();
-  ai.preferences = { coin: 0, beacon: 0, campfire: 0, energy: 0, jumppad: 0, crate: 0, medkit: 0, star: 0, speed: 0, shield: 0 };
+  ai.preferences = { coin: 0, beacon: 0, campfire: 0, energy: 0, jumppad: 0, crate: 0, medkit: 0, star: 0, speed: 0, shield: 0,
+    batteryPack: 0, heartCrystal: 0, megaStar: 0, goldChest: 0, coinMagnet: 0, doubleXP: 0, jumpBoost: 0, repairDrone: 0,
+    turboBattery: 0, sunShard: 0, moonShard: 0, luckCharm: 0, radarPulse: 0, teleportRune: 0, frostShield: 0,
+    springCoil: 0, mysteryBox: 0, emerald: 0, energyFlower: 0, timeCrystal: 0 };
   ai.visitedZones.clear();
   startIdle(1.5, 'Zurück in der Inselmitte!');
 }
 
 function clearMap() {
+  worldItemSpawningEnabled = false;
   clearItems();
   ai.cooldowns.clear();
   if (ai.state !== 'jump') startIdle(1, 'Alles aufgeräumt!');
 }
 
+
+
+/* Welt-Items werden während der Autoritäts-Simulation nachgefüllt. */
