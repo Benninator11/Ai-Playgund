@@ -55,6 +55,9 @@ try {
     assert.ok(startup.instanceMeshes >= 10, 'Instanced nature batches fehlen: ' + JSON.stringify({ count: startup.instanceMeshes, types: startup.instanceTypes, sceneObjects: startup.sceneObjects }));
     assert.ok(startup.drawCalls < 300, 'Zu viele Draw Calls nach Instancing: ' + startup.drawCalls);
     assert.ok(startup.aiStats.includes('Level'), 'KI-Status wird nicht angezeigt');
+    assert.equal(await page.locator('.social-ai-label').count(), 3, 'Es müssen drei zusätzliche KI-Bewohner existieren');
+    assert.ok(await page.locator('#socialAIHeading').count(), 'KI-Bewohner-Übersicht fehlt');
+    assert.ok(await page.locator('#longPlayRank').count(), 'Langzeit-Fortschritt fehlt');
     assert.ok(await page.locator('#islandEventHud').count(), 'Insel-Event-HUD fehlt');
     assert.notEqual(startup.minimap.left, 'auto', 'Minikarte ist nicht links positioniert');
     assert.ok(parseFloat(startup.minimap.left) < 30, 'Minikarte liegt nicht am linken Rand');
@@ -90,6 +93,30 @@ try {
       return getIslandEventStatus();
     });
     assert.equal(eventSnapshot.state, 'success', 'Event-Synchronisierung kann Status nicht darstellen');
+    const socialResult = await page.evaluate(() => {
+      const before = longPlayState.conversations;
+      const a = socialAgents[0], b = socialAgents[1];
+      a.x = 0; a.z = 2; b.x = 2; b.z = 2;
+      a.path = []; a.pathIndex = 0; a.goal = null;
+      b.path = []; b.pathIndex = 0; b.goal = null;
+      const session = createSocialMeeting(a, b);
+      tickSocialMeetings(0.1);
+      const state = session.state;
+      if (session.state === 'talk') {
+        session.timer = 0.01;
+        tickSocialMeetings(0.1);
+      }
+      return {
+        state: state, conversationsBefore: before,
+        conversationsAfter: longPlayState.conversations,
+        bond: a.bonds ? (a.bonds.get(b.id) || 0) : 0,
+        agents: socialAgents.length
+      };
+    });
+    assert.equal(socialResult.state, 'talk', 'Zwei nahe KI-Bewohner beginnen kein Gespräch');
+    assert.equal(socialResult.agents, 3, 'Zusätzliche KI-Bewohner fehlen');
+    assert.equal(socialResult.conversationsAfter, socialResult.conversationsBefore + 1, 'Gespräch wird nicht als Langzeit-Fortschritt gespeichert');
+    assert.ok(socialResult.bond >= 1, 'Die KI-Bewohner bauen keine Beziehung auf');
     const modelChecks = await page.evaluate(() => NEW_ITEM_TYPES.map((type,index) => {
       const item = createItem(9000 + index, type, 80 + (index % 5) * 2.3, -45 + Math.floor(index / 5) * 2.3);
       const valid = !!item.mesh.userData.rareItem && item.mesh.userData.rareItem.children.length > 0;
@@ -184,6 +211,7 @@ try {
     assert.ok(mobile.toolbar, 'Mobile Menüleiste fehlt');
     assert.ok(mobile.minimap, 'Minikarte fehlt');
     assert.ok(await page.locator('#islandEventHud').count(), 'Event-HUD fehlt auf Mobile');
+    assert.equal(await page.locator('.social-ai-label').count(), 3, 'KI-Bewohner fehlen auf Mobile');
     assert.notEqual(mobile.minimapLeft, 'auto', 'Mobile Minikarte ist nicht links positioniert');
     assert.ok(parseFloat(mobile.minimapLeft) < 20, 'Mobile Minikarte liegt nicht am linken Rand');
 
