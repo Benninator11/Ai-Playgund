@@ -95,11 +95,19 @@ try {
     assert.equal(eventSnapshot.state, 'success', 'Event-Synchronisierung kann Status nicht darstellen');
     const socialResult = await page.evaluate(() => {
       const before = longPlayState.conversations;
+      socialMeetings.clear();
+      mainSocialMeetingId = '';
+      socialAgents.forEach(agent => {
+        agent.meetingId = '';
+        agent.socialCooldown = 0;
+        agent.path = [];
+        agent.pathIndex = 0;
+        agent.goal = null;
+      });
       const a = socialAgents[0], b = socialAgents[1];
       a.x = 0; a.z = 2; b.x = 2; b.z = 2;
-      a.path = []; a.pathIndex = 0; a.goal = null;
-      b.path = []; b.pathIndex = 0; b.goal = null;
       const session = createSocialMeeting(a, b);
+      if (!session) return { state: 'not-started', agents: socialAgents.length };
       tickSocialMeetings(0.1);
       const state = session.state;
       if (session.state === 'talk') {
