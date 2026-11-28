@@ -56,6 +56,123 @@ function interpolateClientAI(dt) {
   ai.rotY += Math.atan2(Math.sin(netTarget.rotY - ai.rotY), Math.cos(netTarget.rotY - ai.rotY)) * f;
 }
 
+/* ===================== Weltbeleuchtung ===================== */
+const daySky = new THREE.Color(0x9ed8f5);
+const nightSky = new THREE.Color(0x111b35);
+const currentSky = new THREE.Color();
+const daySunColor = new THREE.Color(0xffe2b0);
+const nightSunColor = new THREE.Color(0x7288c7);
+function updateDayNight(time) {
+  const phase = ((time / 240) + 0.12) % 1;
+  const angle = phase * Math.PI * 2;
+  const height = Math.sin(angle);
+  const daylight = clamp((height + 0.12) / 0.72, 0, 1);
+  sun.position.set(Math.cos(angle) * 78, Math.max(-8, height * 86), Math.sin(angle) * 78);
+  sun.intensity = 0.08 + daylight * 1.08;
+  ambientLight.intensity = 0.2 + daylight * 0.42;
+  hemisphereLight.intensity = 0.12 + daylight * 0.48;
+  currentSky.lerpColors(nightSky, daySky, daylight);
+  scene.background.copy(currentSky);
+  scene.fog.color.copy(currentSky);
+  sun.color.lerpColors(nightSunColor, daySunColor, daylight);
+  lighthouseBeacon.rotation.y = time * 0.75;
+}
+
+/* ===================== Minikarte ===================== */
+const miniMap = document.getElementById('miniMap');
+const miniCtx = miniMap ? miniMap.getContext('2d') : null;
+let miniMapElapsed = 0;
+function drawMiniMap(dt) {
+  if (!miniCtx || !miniMap) return;
+  miniMapElapsed += dt;
+  if (miniMapElapsed < 0.12) return;
+  miniMapElapsed = 0;
+  const ctx = miniCtx;
+  const size = miniMap.width;
+  const center = size / 2;
+  const scale = size * 0.43 / WALK_R;
+  ctx.clearRect(0, 0, size, size);
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(center, center, size * 0.47, 0, Math.PI * 2);
+  ctx.clip();
+  ctx.fillStyle = '#17658b';
+  ctx.fillRect(0, 0, size, size);
+  ctx.beginPath();
+  ctx.arc(center, center, WALK_R * scale, 0, Math.PI * 2);
+  ctx.fillStyle = '#579b50';
+  ctx.fill();
+  ctx.strokeStyle = '#d8d1a2';
+  ctx.lineWidth = Math.max(2, size * 0.018);
+  ctx.stroke();
+  const point = (x, z) => ({ x: center + x * scale, y: center + z * scale });
+  const pond = point(POND.x, POND.z);
+  ctx.beginPath();
+  ctx.arc(pond.x, pond.y, POND.r * scale, 0, Math.PI * 2);
+  ctx.fillStyle = '#43bde7';
+  ctx.fill();
+  [[42,20,'#f4e3b0'],[-38,33,'#79efff'],[RUIN.x,RUIN.z,'#c6c1b2']].forEach(([x,z,color]) => {
+    const p = point(x,z);
+    ctx.beginPath(); ctx.arc(p.x,p.y,Math.max(2,size*.018),0,Math.PI*2);
+    ctx.fillStyle=color; ctx.fill();
+  });
+  items.forEach(item => {
+    const p = point(item.x,item.z);
+    ctx.beginPath();
+    ctx.arc(p.x,p.y,item.type === 'beacon' ? size*.024 : size*.014,0,Math.PI*2);
+    ctx.fillStyle = item.type === 'coin' ? '#ffd34f' : item.type === 'beacon' ? '#78f5ff' : '#f5a66b';
+    ctx.fill();
+  });
+  if (ai.path && ai.path.length) {
+    ctx.beginPath();
+    const start = point(ai.x,ai.z);
+    ctx.moveTo(start.x,start.y);
+    for(let i=ai.pathIndex;i<ai.path.length;i++){
+      const p=point(ai.path[i].x,ai.path[i].z);
+      ctx.lineTo(p.x,p.y);
+    }
+    ctx.strokeStyle='rgba(255,255,255,.78)';
+    ctx.lineWidth=Math.max(1.5,size*.009);
+    ctx.stroke();
+  }
+  const bot = point(ai.x,ai.z);
+  ctx.save();
+  ctx.translate(bot.x,bot.y);
+  ctx.rotate(ai.rotY);
+  ctx.beginPath();
+  ctx.moveTo(0,-size*.035);
+  ctx.lineTo(size*.023,size*.025);
+  ctx.lineTo(-size*.023,size*.025);
+  ctx.closePath();
+  ctx.fillStyle='#ff5a47';
+  ctx.strokeStyle='#fff';
+  ctx.lineWidth=1.5;
+  ctx.fill(); ctx.stroke();
+  ctx.restore();
+  if (Math.hypot(camera.position.x,camera.position.z) < WALK_R) {
+    const player = point(camera.position.x,camera.position.z);
+    ctx.beginPath(); ctx.arc(player.x,player.y,size*.014,0,Math.PI*2);
+    ctx.fillStyle='#ffffff'; ctx.fill();
+  }
+  ctx.restore();
+  ctx.beginPath();
+  ctx.arc(center,center,size*.47,0,Math.PI*2);
+  ctx.strokeStyle='rgba(255,255,255,.65)';
+  ctx.lineWidth=2;
+  ctx.stroke();
+}
+
+/* ===================== KI-Status ===================== */
+function updateAIStats() {
+  if (!ui.aiStats) return;
+  const level = Math.floor(ai.xp / 25) + 1;
+  const names = { balanced: 'Ausgeglichen', explorer: 'Entdecker', collector: 'Sammler' };
+  const state = ai.paused ? 'Pausiert' : ai.moving ? 'Unterwegs' : 'Beobachtet';
+  const value = 'Level ' + level + ' · ' + ai.xp + ' XP · ' + ai.coins + ' Münzen\n' +
+    (names[ai.mode] || names.balanced) + ' · ' + state + ' · ' + ai.visitedZones.size + ' Gebiete';
+  if (ui.aiStats.textContent !== value) ui.aiStats.textContent = value;
+}
+
 /* ===================== Hauptschleifen ===================== */
 let lastSim = performance.now();
 function advanceSimulation() {
@@ -113,8 +230,12 @@ function frame() {
   pondMesh.position.y = 0.03 + Math.sin(elapsedTime * 1.5) * 0.008;
   clouds.forEach(c => {
     c.position.x += dt * 0.8;
-    if (c.position.x > 120) c.position.x = -120;
+    if (c.position.x > 170) c.position.x = -170;
   });
+  updateDayNight(elapsedTime);
+  drawMiniMap(dt);
+  updateAIStats();
+  updateAIControls();
   updateCamera(dt);
   updateDrones(elapsedTime, dt);
   updateOverlays();
