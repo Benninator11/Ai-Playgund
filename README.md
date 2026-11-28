@@ -34,6 +34,8 @@ Die 3D-Darstellung basiert auf [Three.js](https://threejs.org/). Der Multiplayer
 - Energieverwaltung mit Aufladen an Kristallen, Lagerfeuern oder durch Pausen
 - Lebenspunkte mit Health-Bar und langsamer Regeneration
 - Drei Gefahrenzonen: Vulkanhitze, giftiger Sumpf und elektrisches Feld
+- Die KI besucht selbstständig Gebäude und kann durch markierte Eingänge hinein- und wieder hinausgehen
+- Drei individuelle Innenräume: Wärterzimmer im Leuchtturm, Planetarium in der Sternwarte und Ruinenarchiv mit eigenen Möbeln
 - Die KI verliert je nach Gefahrenzone HP, warnt vor Gefahr und sucht automatisch einen Fluchtweg
 - Rote Gefahrenkreise auf der Minikarte zeigen die Risikobereiche
 - Medkits heilen; Schild-Orbs schützen zeitweise vor allen Gefahrenzonen
