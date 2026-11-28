@@ -100,10 +100,11 @@ try {
         }
         requestAnimationFrame(sample);
       });
-      return Math.round(frames * 1000 / (performance.now() - start));
+      const elapsedMs = performance.now() - start;
+      return { fps: Math.round(frames * 1000 / elapsedMs), frames: frames, elapsedMs: Math.round(elapsedMs) };
     });
     assert.equal(errors.length, 0, errors.join('\n'));
-    console.log('PASS Browser 1/2 – Desktop: Start, Szene, Draw Calls, KI-Bewegung, Gedankenblasen, Modus, Pause, Item und FPS=' + fps);
+    console.log('PASS Browser 1/2 – Desktop: Start, Szene, Draw Calls, KI-Bewegung, Gedankenblasen, Modus, Pause, Item und FPS=' + fps.fps + ' (' + fps.frames + ' Frames / ' + fps.elapsedMs + ' ms)');
     await context.close();
   }
 
