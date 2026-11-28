@@ -596,6 +596,8 @@ function applySync(data) {
   if (typeof k.paused === 'boolean') ai.paused = k.paused;
   if (isNum(k.xp)) ai.xp = k.xp;
   if (isNum(k.energy)) ai.energy = clamp(k.energy, 0, 100);
+  if (isNum(k.health)) ai.health = clamp(k.health, 0, AI_MAX_HEALTH);
+  if (typeof k.shieldActive === 'boolean') ai.shieldActive = k.shieldActive;
   if (isNum(k.zoneCount)) ai.zoneCount = k.zoneCount;
   updateAIControls();
   if (EQUIPMENT.includes(data.equipment) && ai.equipment !== data.equipment) {
@@ -655,7 +657,7 @@ function broadcastState() {
   });
   const aiState = { x: round2(ai.x), y: round2(ai.y), z: round2(ai.z), rotY: round2(ai.rotY),
     air: round2(ai.air), moving: ai.moving, mode: ai.mode, paused: ai.paused, xp: ai.xp,
-    energy: ai.energy, zoneCount: ai.visitedZones.size };
+    energy: ai.energy, health: ai.health, shieldActive: ai.shieldActive, zoneCount: ai.visitedZones.size };
   net.connections.forEach(c => {
     const players = {};
     everyone.forEach(p => {
