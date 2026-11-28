@@ -3,13 +3,18 @@
 <head>
 <meta charset="UTF-8">
 <meta name="theme-color" content="#8fd0f5">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>AI Playground – KI-Insel</title>
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 <div id="labels">
   <div id="bubble"><span id="bubbleText"></span><span id="bubbleCoins"></span></div>
+</div>
+
+<div id="mobileToolbar" class="mobile-toolbar" aria-label="Menü">
+  <button type="button" id="mobileNetToggle" aria-controls="netPanel" aria-expanded="false">👥 Raum</button>
+  <button type="button" id="mobileGameToggle" aria-controls="gamePanel" aria-expanded="false">⚙ Spiel</button>
 </div>
 
 <div id="netPanel" class="panel">
@@ -76,6 +81,22 @@
     <button id="resetBtn">KI Reset</button>
     <button id="clearBtn">Map leeren</button>
     <button id="cameraResetBtn" class="wide">Kamera zentrieren (R)</button>
+  </div>
+</div>
+
+<div id="touchControls" aria-label="Touch-Steuerung">
+  <div id="moveStick" class="touch-stick move-stick" role="application" aria-label="Bewegen">
+    <span class="touch-pad-label">BEWEGEN</span>
+    <span class="touch-knob"></span>
+  </div>
+  <div class="touch-hint">Insel antippen: Objekt platzieren</div>
+  <div class="touch-vertical">
+    <button type="button" id="touchRise" aria-label="Höher fliegen">▲</button>
+    <button type="button" id="touchDescend" aria-label="Tiefer fliegen">▼</button>
+  </div>
+  <div id="lookPad" class="touch-stick look-stick" role="application" aria-label="Kamera umsehen">
+    <span class="touch-pad-label">BLICK</span>
+    <span class="touch-knob"></span>
   </div>
 </div>
 
