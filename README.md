@@ -20,7 +20,8 @@ Die 3D-Darstellung basiert auf [Three.js](https://threejs.org/). Der Multiplayer
 ## Funktionen
 
 ### 3D-Spielwelt
-- Insel mit Bäumen, Felsen, Ruinen, Teich und Holzbrücke
+- Große Insel mit Bäumen, Felsen, Ruinen, Teich und Holzbrücke
+- Erweiterte Außenregion mit Frostbucht, Windklippen, Schiffswrack und Dünenfeld
 - Animiertes Wasser, Wolken, Beleuchtung und Schatten
 
 ### Autonome KI
@@ -58,7 +59,8 @@ Die 3D-Darstellung basiert auf [Three.js](https://threejs.org/). Der Multiplayer
 - Minikarte mit KI-Position, Zielen, Landmarken und aktuellem Weg
 - Dynamischer Tag-/Nachtzyklus
 - Leuchtturm, Kristallgarten, Vulkanplateau, Sternwarte, giftiger Sumpf und Elektrofeld als Orientierungspunkte
-- Inselradius auf 90 Einheiten erweitert
+- Inselradius auf 150 Einheiten erweitert
+- Vier neue Randregionen: Frostbucht, Windklippen, Schiffswrack und Dünenfeld
 - Tastatur- und Maussteuerung am Desktop
 - Touch-Steuerung für Smartphones und Tablets mit virtuellem Bewegungsstick, separater Kamera-Steuerung und Höhen-Tasten
 - Touch-optimierte Menüs mit ausklappbaren Raum- und Spieleinstellungen sowie größeren Bedienelementen
