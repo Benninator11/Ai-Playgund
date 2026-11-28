@@ -119,6 +119,18 @@ function drawMiniMap(dt) {
     ctx.beginPath(); ctx.arc(p.x,p.y,Math.max(2,size*.018),0,Math.PI*2);
     ctx.fillStyle=color; ctx.fill();
   });
+  AI_HAZARDS.forEach(hazard => {
+    const p = point(hazard.x, hazard.z);
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, hazard.radius * scale, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255, 75, 67, .10)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255, 105, 88, .78)';
+    ctx.lineWidth = Math.max(1.5, size * .008);
+    ctx.setLineDash([size * .012, size * .009]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  });
   items.forEach(item => {
     const p = point(item.x,item.z);
     ctx.beginPath();
@@ -186,7 +198,12 @@ function updateAIStats() {
     healthFill.setAttribute('aria-valuenow', String(Math.round(health)));
   }
   if (healthText) healthText.textContent = Math.round(health) + ' / ' + AI_MAX_HEALTH + ' HP';
-  if (shieldStatus) shieldStatus.textContent = ai.shieldActive ? '🛡 Schild aktiv' : '';
+  if (shieldStatus) {
+    const activeHazard = AI_HAZARDS.find(zone => zone.id === ai.currentHazard);
+    shieldStatus.textContent = ai.shieldActive ? '🛡 Schild aktiv' :
+      activeHazard ? '⚠ ' + activeHazard.name : '';
+    shieldStatus.classList.toggle('is-danger', !!activeHazard && !ai.shieldActive);
+  }
   const level = Math.floor(ai.xp / 25) + 1;
   const names = { balanced: 'Ausgeglichen', explorer: 'Entdecker', collector: 'Sammler', curious: 'Neugierig' };
   const state = ai.paused ? 'Pausiert' : ai.state === 'rest' ? 'Lädt auf' : ai.moving ? 'Unterwegs' : 'Beobachtet';
