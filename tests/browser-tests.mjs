@@ -46,13 +46,18 @@ try {
       instanceTypes: scene.children.filter(object => object.type === 'InstancedMesh' || object.isInstancedMesh === true).map(object => object.type),
       drawCalls: renderer.info.render.calls,
       aiStats: document.getElementById('aiStats')?.textContent || '',
-      fatal: document.getElementById('fatal')?.textContent || ''
+      fatal: document.getElementById('fatal')?.textContent || '',
+      minimap: (() => { const style = getComputedStyle(document.getElementById('miniMap')); return { left: style.left, right: style.right, bottom: style.bottom }; })(),
+      rareScaleMax: Math.max(...Array.from(items.values()).filter(item => item.mesh.userData.rareItem).map(item => item.mesh.userData.rareItem.scale.x))
     }));
     assert.ok(startup.canvas, '3D-Canvas fehlt');
     assert.ok(startup.sceneObjects > 20, 'Szene ist nicht vollständig aufgebaut');
     assert.ok(startup.instanceMeshes >= 10, 'Instanced nature batches fehlen: ' + JSON.stringify({ count: startup.instanceMeshes, types: startup.instanceTypes, sceneObjects: startup.sceneObjects }));
     assert.ok(startup.drawCalls < 300, 'Zu viele Draw Calls nach Instancing: ' + startup.drawCalls);
     assert.ok(startup.aiStats.includes('Level'), 'KI-Status wird nicht angezeigt');
+    assert.notEqual(startup.minimap.left, 'auto', 'Minikarte ist nicht links positioniert');
+    assert.equal(startup.minimap.right, 'auto', 'Minikarte wird weiterhin rechts verankert');
+    assert.ok(startup.rareScaleMax <= 0.68, 'Spezial-Items ragen zu groß aus dem Boden');
     assert.equal(await page.locator('#gamePanel [data-item]').count(), 30, 'Es müssen alle 30 Item-Typen auswählbar sein');
     const worldCatalog = await page.evaluate(() => ({
       registered: ITEM_TYPES.length,
@@ -150,12 +155,16 @@ try {
       touchControls: getComputedStyle(document.getElementById('touchControls')).display !== 'none',
       toolbar: getComputedStyle(document.getElementById('mobileToolbar')).display !== 'none',
       minimap: !!document.getElementById('miniMap'),
+      minimapLeft: getComputedStyle(document.getElementById('miniMap')).left,
+      minimapRight: getComputedStyle(document.getElementById('miniMap')).right,
       pixelRatio: activePixelRatio
     }));
     assert.equal(mobile.width, 390, 'Horizontales Overflow im Smartphone-Layout');
     assert.ok(mobile.touchControls, 'Touch-Steuerung ist nicht sichtbar');
     assert.ok(mobile.toolbar, 'Mobile Menüleiste fehlt');
     assert.ok(mobile.minimap, 'Minikarte fehlt');
+    assert.notEqual(mobile.minimapLeft, 'auto', 'Mobile Minikarte ist nicht links positioniert');
+    assert.equal(mobile.minimapRight, 'auto', 'Mobile Minikarte wird weiterhin rechts verankert');
 
     const classesBefore = await page.evaluate(() => document.body.className);
     await page.locator('#mobileGameToggle').click();
