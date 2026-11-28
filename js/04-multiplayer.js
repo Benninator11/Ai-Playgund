@@ -229,6 +229,8 @@ function leaveSession(statusText, reconnecting) {
   net.isHost = false;
   if (peer) peer.destroy();
   setRemoteIslandEvent(null);
+  setRemoteSocialAIS(null);
+  setRemoteLongPlay(null);
   removeAllDrones();
   myColor = COLORS[0];
   ui.hostBox.style.display = 'none';
@@ -633,6 +635,8 @@ function applySync(data) {
     renderPlayerList();
   }
   setRemoteIslandEvent(data.islandEvent);
+  setRemoteSocialAIS(data.socialAIs);
+  setRemoteLongPlay(data.longPlay);
   const players = data.players && typeof data.players === 'object' ? data.players : {};
   const ids = Object.keys(players);
   ids.forEach(id => {
@@ -679,7 +683,8 @@ function broadcastState() {
     safeSend(c.conn, {
       type: 'STATE_SYNC', ai: aiState, rotY: aiState.rotY, thought: bubbleThought(), equipment: ai.equipment,
       coins: ai.coins, items: list, players: players, playerCount: everyone.length,
-      yourColor: c.color, islandEvent: getIslandEventSnapshot()
+      yourColor: c.color, islandEvent: getIslandEventSnapshot(),
+      socialAIs: getSocialAISnapshot(), longPlay: getLongPlaySnapshot()
     });
   });
 }
