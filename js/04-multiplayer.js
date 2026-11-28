@@ -446,6 +446,8 @@ function handleClientMessage(entry, data) {
     resetAI();
   } else if (data.type === 'CLEAR_ITEMS') {
     clearMap();
+  } else if (data.type === 'REFILL_ITEMS') {
+    repopulateWorldItems();
   } else if (data.type === 'SET_AI_MODE') {
     setAIMode(data.mode);
   } else if (data.type === 'TOGGLE_AI_PAUSE') {
@@ -602,6 +604,9 @@ function applySync(data) {
   if (typeof k.currentBuildingId === 'string') ai.currentBuildingId = k.currentBuildingId;
   if (['idle', 'explore', 'seek', 'detour', 'approachBuilding', 'insideBuilding', 'exitBuilding', 'jump', 'warm', 'rest', 'inspect', 'wonder'].includes(k.state)) ai.state = k.state;
   if (isNum(k.zoneCount)) ai.zoneCount = k.zoneCount;
+  if (isNum(k.missionIndex)) ai.missionIndex = clamp(Math.floor(k.missionIndex), 0, AI_MISSIONS.length - 1);
+  if (isNum(k.missionProgress)) ai.missionProgress = Math.max(0, k.missionProgress);
+  if (isNum(k.missionCompleted)) ai.missionCompleted = Math.max(0, k.missionCompleted);
   updateAIControls();
   if (EQUIPMENT.includes(data.equipment) && ai.equipment !== data.equipment) {
     ai.equipment = data.equipment;
@@ -662,7 +667,8 @@ function broadcastState() {
     air: round2(ai.air), moving: ai.moving, mode: ai.mode, paused: ai.paused, xp: ai.xp,
     energy: ai.energy, health: ai.health, shieldActive: ai.shieldActive,
     currentHazard: ai.currentHazard, currentBuildingId: ai.currentBuildingId,
-    state: ai.state, zoneCount: ai.visitedZones.size };
+    state: ai.state, zoneCount: ai.visitedZones.size,
+    missionIndex: ai.missionIndex, missionProgress: ai.missionProgress, missionCompleted: ai.missionCompleted };
   net.connections.forEach(c => {
     const players = {};
     everyone.forEach(p => {
