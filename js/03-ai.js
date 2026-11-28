@@ -162,7 +162,94 @@ function findPath(sx, sz, tx, tz, ignoreId) {
 }
 
 /* ===================== KI-Logik (läuft nur beim Host bzw. lokal) ===================== */
-function think(text) { ai.thought = text; }
+function think(text, duration) {
+  if (typeof text !== 'string' || !text.trim()) return;
+  const hold = Number.isFinite(duration) ? clamp(duration, 2.5, 14) : 5.8;
+  ai.thought = text.trim().slice(0, 120);
+  ai.thoughtUntil = ai.simTime + hold;
+  ai.nextAmbientThoughtAt = ai.thoughtUntil + 1.6;
+}
+
+/* Kleine innere Monologe bringen Persönlichkeit hinein, ohne wichtige Warnungen zu überdecken. */
+function chooseAmbientThought() {
+  if (ai.currentHazard) return null;
+  if (ai.state === 'insideBuilding') {
+    const buildingLines = {
+      lighthouse: ['Die kleine Lampe hier ist wirklich gemütlich.', 'Von hier oben muss man das Meer gut sehen können.', 'Ich frage mich, wie oft der Leuchtturm nachts leuchtet.'],
+      observatory: ['Dieser Planetentisch ist faszinierend.', 'Ich würde gern wissen, welcher Stern das da oben ist.', 'Hier könnte ich noch lange die Sterne beobachten.'],
+      ruinArchive: ['So viele alte Aufzeichnungen! Was hier wohl passiert ist?', 'Das Archiv fühlt sich an wie ein Ort voller Geheimnisse.', 'Ich sollte mir diese alten Dinge gut merken.']
+    };
+    const lines = buildingLines[ai.currentBuildingId] || ['Hier gibt es einiges zu entdecken.', 'Ich schaue mich noch ein wenig um.'];
+    return lines[Math.floor(Math.random() * lines.length)];
+  }
+  if (ai.health < 42) return ['Ich sollte vorsichtiger sein, meine Energie ist gerade nicht das einzige Problem.', 'Erst einmal gesund bleiben, dann geht die Entdeckung weiter.'][Math.floor(Math.random() * 2)];
+  if (ai.energy < 34) return ['Mein Akku wird langsam müde.', 'Eine kleine Ladepause wäre jetzt wirklich gut.'][Math.floor(Math.random() * 2)];
+
+  if (ai.targetId !== null) {
+    const target = items.get(ai.targetId);
+    if (target) {
+      const targetLines = {
+        coin: ['Die Münze glitzert sogar von hier aus.', 'Noch ein kleines Stück, dann habe ich sie.'],
+        beacon: ['Das Signal scheint interessant zu sein.', 'Ich bin gespannt, welche Daten der Beacon hat.'],
+        medkit: ['Gut, dass ich das Medkit gefunden habe.', 'Das könnte später noch nützlich werden.'],
+        energy: ['Der Kristall könnte meinen Akku auffüllen.', 'Energie kann man immer gebrauchen.'],
+        star: ['Ein Stern! Das wird ein schöner Fund.', 'Vielleicht bringt mir der Stern ein neues Level.'],
+        jumppad: ['Ob ich damit besonders weit springen kann?', 'Das sieht nach einer lustigen Abkürzung aus.'],
+        campfire: ['Ein warmes Feuer ist immer angenehm.', 'Vielleicht kann ich dort kurz neue Energie sammeln.'],
+        crate: ['Was versteckt sich wohl in dieser Kiste?', 'Ich sollte mir einen Weg daran vorbei suchen.'],
+        speed: ['Mit etwas mehr Tempo komme ich weiter herum.', 'Das könnte meine nächste Tour beschleunigen.'],
+        shield: ['Ein Schutzschild ist bei den Gefahren sicher hilfreich.', 'Damit fühle ich mich gleich etwas sicherer.']
+      };
+      const lines = targetLines[target.type] || ['Das sehe ich mir genauer an.'];
+      return lines[Math.floor(Math.random() * lines.length)];
+    }
+  }
+
+  const nearLandmark = OUTER_LANDMARKS
+    .map(mark => ({ mark: mark, distance: dist2d(ai.x, ai.z, mark.x, mark.z) }))
+    .sort((a, b) => a.distance - b.distance)[0];
+  if (nearLandmark && nearLandmark.distance < 19) {
+    const regionLines = {
+      frostCove: ['Die Frostbucht glitzert wunderschön.', 'Hier ist es angenehm ruhig. Fast ein bisschen magisch.'],
+      windCliffs: ['Von den Windklippen kann man bestimmt weit sehen.', 'Der Wind scheint hier stärker zu sein.'],
+      shipwreck: ['Ein altes Schiffswrack! Was für Geschichten es wohl erzählen könnte?', 'Ich frage mich, woher dieses Schiff kam.'],
+      sandDunes: ['Die Dünen sehen aus wie kleine Wellen aus Sand.', 'Hier verändert der Wind bestimmt ständig die Landschaft.']
+    };
+    const lines = regionLines[nearLandmark.mark.id] || ['Dieser Ort ist interessant.'];
+    return lines[Math.floor(Math.random() * lines.length)];
+  }
+  if (dist2d(ai.x, ai.z, POND.x, POND.z) < 15) {
+    return ['Das Wasser sieht heute besonders ruhig aus.', 'Ich könnte eine Weile dem Plätschern zuhören.'][Math.floor(Math.random() * 2)];
+  }
+  if (dist2d(ai.x, ai.z, -38, 33) < 15) {
+    return ['Die Kristalle leuchten in so vielen Farben.', 'Ich mag diesen Ort. Er sieht jedes Mal anders aus.'][Math.floor(Math.random() * 2)];
+  }
+
+  const personality = {
+    explorer: ['Was liegt wohl hinter dem nächsten Hügel?', 'Ich möchte jeden Winkel dieser Insel kennenlernen.', 'Vielleicht entdecke ich heute etwas ganz Neues.', 'Ein guter Umweg kann zu einer tollen Entdeckung führen.'],
+    collector: ['Mal sehen, ob ich noch ein paar Münzen finde.', 'Jeder kleine Fund bringt mich meinem Ziel näher.', 'Ich sollte die Augen nach Sternen offen halten.'],
+    curious: ['Warum sieht dieser Ort wohl so aus?', 'Ich entdecke gern, wie die Dinge hier funktionieren.', 'Es gibt immer etwas, das ich noch nicht ausprobiert habe.', 'Manchmal ist das Unbekannte das Spannendste.'],
+    balanced: ['Heute fühlt sich die Insel richtig lebendig an.', 'Ich glaube, ich bin auf dem richtigen Weg.', 'Mal sehen, was als Nächstes passiert.', 'Es ist schön, nicht immer denselben Weg zu nehmen.']
+  };
+  const lines = personality[ai.mode] || personality.balanced;
+  return lines[Math.floor(Math.random() * lines.length)];
+}
+
+function updateAmbientThought() {
+  if (ai.paused || ai.currentHazard || ai.simTime < ai.thoughtUntil ||
+      ai.simTime < ai.nextAmbientThoughtAt || ['jump', 'rest'].includes(ai.state)) return;
+  const line = chooseAmbientThought();
+  if (!line) {
+    ai.nextAmbientThoughtAt = ai.simTime + 3;
+    return;
+  }
+  if (line === ai.lastAmbientThought) {
+    ai.nextAmbientThoughtAt = ai.simTime + 2;
+    return;
+  }
+  ai.lastAmbientThought = line;
+  think(line, 6.4);
+}
 
 function setPath(x, z, ignoreId) {
   const path = findPath(ai.x, ai.z, x, z, ignoreId);
@@ -779,6 +866,7 @@ function updateAI(dt) {
   const hoverGoal = flying ? 1.4 + Math.sin(ai.simTime * 2.6) * 0.22 : 0;
   ai.hover += (hoverGoal - ai.hover) * Math.min(1, dt * 5);
   ai.y = groundHeight(ai.x, ai.z) + ai.air + ai.hover;
+  updateAmbientThought();
 }
 
 function bubbleThought() {
