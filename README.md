@@ -52,7 +52,8 @@ Die 3D-Darstellung basiert auf [Three.js](https://threejs.org/). Der Multiplayer
 - Leuchtturm, Kristallgarten, Vulkanplateau und Sternwarte als neue Orientierungspunkte
 - Inselradius auf 90 Einheiten erweitert
 - Tastatur- und Maussteuerung
-- Räume erstellen und per Host-ID beitreten
+- Räume mit kurzen, leicht teilbaren 6-stelligen alphanumerischen Codes im Format `ABC-123` erstellen und beitreten
+- Raumcodes werden automatisch auf Kollisionen geprüft; ältere PeerJS-IDs bleiben weiterhin als Beitrittsziel nutzbar
 - Spieler-Drohnen und Synchronisierung der gemeinsamen Spielwelt
 - Raum-Chat mit Systemmeldungen
 - Ping-/Verbindungsanzeige und Spielerzahl
