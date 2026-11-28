@@ -29,7 +29,10 @@ Die 3D-Darstellung basiert auf [Three.js](https://threejs.org/). Der Multiplayer
 - Erkennt Objekte und bewegt sich zu interessanten Punkten
 - A*-Wegfindung mit Kollisionsprüfung und geglätteten Wegen
 - Ortsgedächtnis: merkt sich besuchte Bereiche und sucht bewusst nach unbekannten Zonen
-- Bewertet Ziele nach Entfernung, Interesse, Wiederholung und gewähltem KI-Modus
+- Bewertet Ziele nach Entfernung, individuellem Interesse, Wiederholungen, Gefahrenrisiko und gewähltem KI-Modus
+- Plant dynamisch um: Während sie unterwegs ist, vergleicht sie neue Items mit ihrem aktuellen Ziel und wechselt nur bei einem deutlich besseren Angebot
+- Reagiert schneller auf neu platzierte Items – auch wenn ein Mitspieler sie im Multiplayer platziert
+- Priorisiert Medkits bei niedriger Gesundheit und Energiequellen bei niedrigem Akku; ruht nur, wenn keine passende Aufladung erreichbar ist
 - Vier Verhaltensprofile: Ausgeglichen, Entdecker, Sammler und Neugierig
 - Lernende Interessen: Die KI passt ihre Objekt-Bewertung an frühere Interaktionen an
 - Energieverwaltung mit Aufladen an Kristallen, Lagerfeuern oder durch Pausen
