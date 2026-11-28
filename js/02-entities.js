@@ -1,0 +1,313 @@
+/* AI Playground – Entities
+ * AI state, placeable objects, particles and robot visuals.
+ * Shared classic-script scope: loaded in order by js/bootstrap.js.
+ */
+'use strict';
+
+/* ===================== Spielzustand ===================== */
+const items = new Map();     /* id -> {id, type, x, z, mesh, shake} */
+let nextItemId = 1;
+
+const ai = {
+  x: 0, y: 0, z: 0, rotY: 0, air: 0, vy: 0, hover: 0,
+  equipment: 'none', coins: 0, thought: 'Erkunde die Insel...', moving: false,
+  state: 'idle', timer: 1, path: [], pathIndex: 0, targetId: null, goal: null,
+  cooldowns: new Map(), simTime: 0, scanTimer: 0, stuckTimer: 0, stuckX: 0, stuckZ: 0,
+  noticeTimer: 0
+};
+
+/* ===================== Items ===================== */
+function buildItemMesh(type) {
+  const g = new THREE.Group();
+  if (type === 'coin') {
+    const spin = new THREE.Group();
+    spin.position.y = 0.85;
+    g.add(spin);
+    const disc = mesh(cylG(0.5, 0.5, 0.12, 18), mat(0xffcc22, 0x6b4a00), 0, 0, 0, spin);
+    disc.rotation.x = Math.PI / 2;
+    mesh(boxG(0.14, 0.5, 0.18), mat(0xfff1a0, 0x806000), 0, 0, 0, spin);
+    g.userData.spin = spin;
+  } else if (type === 'jumppad') {
+    mesh(cylG(1, 1.15, 0.22, 16), mat(0x343a4a), 0, 0.12, 0, g);
+    const top = mesh(cylG(0.75, 0.75, 0.14, 16), mat(0xb04dff, 0x4b1180), 0, 0.28, 0, g);
+    const arrow = mesh(coneG(0.35, 0.5, 4), mat(0xffffff, 0x8855cc), 0, 0.9, 0, g);
+    g.userData.top = top;
+    g.userData.arrow = arrow;
+  } else if (type === 'campfire') {
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      mesh(rockG(0.22), mat(0x74777d), Math.cos(a) * 0.65, 0.12, Math.sin(a) * 0.65, g);
+    }
+    for (let i = 0; i < 3; i++) {
+      const log = mesh(cylG(0.11, 0.11, 1, 6), mat(0x6b4020), 0, 0.2, 0, g);
+      log.rotation.z = Math.PI / 2;
+      log.rotation.y = (i / 3) * Math.PI;
+    }
+    const flames = new THREE.Group();
+    flames.position.y = 0.2;
+    g.add(flames);
+    mesh(coneG(0.35, 1, 6), mat(0xff6a00, 0xc23b00), 0, 0.5, 0, flames).castShadow = false;
+    mesh(coneG(0.2, 0.7, 5), mat(0xffd000, 0xcc8800), 0.12, 0.38, 0.1, flames).castShadow = false;
+    mesh(coneG(0.18, 0.6, 5), mat(0xff9a00, 0xaa5500), -0.17, 0.33, -0.08, flames).castShadow = false;
+    g.userData.flames = flames;
+  } else {
+    const box = new THREE.Group();
+    g.add(box);
+    mesh(boxG(1.2, 1.2, 1.2), mat(0xb9823f), 0, 0.6, 0, box);
+    [0.05, 1.15].forEach(y => {
+      mesh(boxG(1.28, 0.14, 1.28), mat(0x76501f), 0, y, 0, box);
+    });
+    [[-0.58, -0.58], [0.58, -0.58], [-0.58, 0.58], [0.58, 0.58]].forEach(c => {
+      mesh(boxG(0.14, 1.22, 0.14), mat(0x76501f), c[0], 0.6, c[1], box);
+    });
+    g.userData.box = box;
+  }
+  return g;
+}
+
+function createItem(id, type, x, z) {
+  const m = buildItemMesh(type);
+  m.position.set(x, groundHeight(x, z), z);
+  scene.add(m);
+  const item = { id: id, type: type, x: x, z: z, mesh: m, shake: 0 };
+  items.set(id, item);
+  return item;
+}
+
+function removeItem(id) {
+  const item = items.get(id);
+  if (!item) return;
+  scene.remove(item.mesh);
+  items.delete(id);
+}
+
+function clearItems() {
+  Array.from(items.keys()).forEach(removeItem);
+}
+
+/* Prüft eine Position. Rückgabe: Fehlermeldung oder null. */
+function placementError(type, x, z) {
+  if (items.size >= MAX_ITEMS) return 'Maximale Anzahl an Items erreicht.';
+  if (Math.hypot(x, z) > WALK_R) return 'Zu nah am Inselrand.';
+  const bridge = onBridgeDeck(x, z);
+  if (!bridge && dist2d(x, z, POND.x, POND.z) < POND.r + 0.6) return 'Nicht in den Teich!';
+  if (!bridge && !walkableStatic(x, z)) return 'Dort ist kein Platz.';
+  if (bridge && (type === 'crate' || type === 'campfire')) return 'Das würde die Brücke blockieren.';
+  if (BLOCK_R[type] && dist2d(x, z, ai.x, ai.z) < BLOCK_R[type] + AI_R + 0.3) return 'Zu nah an der KI.';
+  for (const it of items.values()) {
+    if (dist2d(x, z, it.x, it.z) < 1.4) return 'Dort liegt schon etwas.';
+  }
+  return null;
+}
+
+function hostPlaceItem(type, x, z) {
+  if (!ITEM_TYPES.includes(type) || !isNum(x) || !isNum(z)) return 'Ungültiges Item.';
+  const error = placementError(type, x, z);
+  if (error) return error;
+  createItem(nextItemId++, type, round2(x), round2(z));
+  if (BLOCK_R[type] && ai.path.length) replan();
+  return null;
+}
+
+/* Fester Pool an Feuerlichtern (vermeidet ständiges Neukompilieren der Shader). */
+const fireLights = [];
+for (let i = 0; i < 4; i++) {
+  const light = new THREE.PointLight(0xff8a2a, 0, 11, 2);
+  scene.add(light);
+  fireLights.push(light);
+}
+
+function animateItems(t, dt) {
+  let fire = 0;
+  for (const item of items.values()) {
+    const u = item.mesh.userData;
+    if (item.type === 'coin') {
+      u.spin.rotation.y = t * 2.5 + item.id;
+      u.spin.position.y = 0.85 + Math.sin(t * 3 + item.id) * 0.15;
+    } else if (item.type === 'jumppad') {
+      u.arrow.position.y = 1 + Math.sin(t * 4 + item.id) * 0.2;
+      u.arrow.rotation.y = t * 2;
+      item.shake = Math.max(0, item.shake - dt);
+      u.top.position.y = 0.28 + Math.sin(item.shake * 30) * item.shake * 0.4;
+    } else if (item.type === 'campfire') {
+      u.flames.scale.set(1 + Math.sin(t * 13 + item.id) * 0.12, 1 + Math.sin(t * 17 + item.id * 2) * 0.22, 1);
+      u.flames.rotation.y = t * 1.7;
+      if (fire < fireLights.length) {
+        fireLights[fire].position.set(item.x, 1.4, item.z);
+        fireLights[fire].intensity = 1.3 + Math.sin(t * 19 + item.id) * 0.25;
+        fire++;
+      }
+      if (Math.random() < dt * 5) spawnParticle(item.x, 1.1, item.z, 0xff9a2a, 1.6, 0.9);
+    } else {
+      item.shake = Math.max(0, item.shake - dt);
+      u.box.rotation.z = Math.sin(item.shake * 35) * item.shake * 0.18;
+    }
+  }
+  for (; fire < fireLights.length; fire++) fireLights[fire].intensity = 0;
+}
+
+/* ===================== Partikel ===================== */
+const particles = [];
+const particleGeometry = new THREE.OctahedronGeometry(0.12, 0);
+const particleMaterials = new Map();
+let particleCursor = 0;
+for (let i = 0; i < 220; i++) {
+  const m = new THREE.Mesh(particleGeometry, new THREE.MeshBasicMaterial({ color: 0xffffff }));
+  m.visible = false;
+  scene.add(m);
+  particles.push({ mesh: m, life: 0, max: 1, vx: 0, vy: 0, vz: 0 });
+}
+function particleMaterial(color) {
+  if (!particleMaterials.has(color)) particleMaterials.set(color, new THREE.MeshBasicMaterial({ color: color }));
+  return particleMaterials.get(color);
+}
+function spawnParticle(x, y, z, color, vy, life) {
+  const p = particles[particleCursor];
+  particleCursor = (particleCursor + 1) % particles.length;
+  p.mesh.material = particleMaterial(color);
+  p.mesh.position.set(x + (Math.random() - 0.5) * 0.4, y, z + (Math.random() - 0.5) * 0.4);
+  p.mesh.visible = true;
+  p.vx = (Math.random() - 0.5) * 0.8;
+  p.vz = (Math.random() - 0.5) * 0.8;
+  p.vy = vy;
+  p.life = life;
+  p.max = life;
+}
+function updateParticles(dt) {
+  for (const p of particles) {
+    if (p.life <= 0) continue;
+    p.life -= dt;
+    if (p.life <= 0) { p.mesh.visible = false; continue; }
+    p.mesh.position.x += p.vx * dt;
+    p.mesh.position.y += p.vy * dt;
+    p.mesh.position.z += p.vz * dt;
+    p.mesh.rotation.y += dt * 6;
+    p.mesh.scale.setScalar(p.life / p.max);
+  }
+}
+
+/* ===================== Roboter ===================== */
+function buildRobot() {
+  const root = new THREE.Group();
+  const body = new THREE.Group();
+  root.add(body);
+  mesh(boxG(0.9, 0.9, 0.65), mat(0xf2a33a), 0, 1.15, 0, body);
+  mesh(boxG(0.5, 0.35, 0.06), mat(0x2b3547), 0, 1.2, 0.35, body);
+  mesh(sphereG(0.08, 8, 6), mat(0x66ff99, 0x22aa55), 0, 1.2, 0.4, body);
+
+  const head = new THREE.Group();
+  head.position.y = 1.98;
+  body.add(head);
+  mesh(boxG(0.86, 0.66, 0.72), mat(0xdfe7ef), 0, 0, 0, head);
+  mesh(boxG(0.68, 0.34, 0.06), mat(0x182333), 0, 0.02, 0.38, head);
+  [-0.17, 0.17].forEach(x => {
+    mesh(sphereG(0.09, 8, 6), mat(0x5ff4ff, 0x30d8ee), x, 0.03, 0.42, head);
+  });
+  const antenna = new THREE.Group();
+  head.add(antenna);
+  mesh(cylG(0.03, 0.03, 0.35, 5), mat(0x555e6c), 0, 0.5, 0, antenna);
+  mesh(sphereG(0.09, 8, 6), mat(0xff5566, 0xaa1122), 0, 0.72, 0, antenna);
+
+  function limb(x, y, length, color) {
+    const pivot = new THREE.Group();
+    pivot.position.set(x, y, 0);
+    body.add(pivot);
+    mesh(boxG(0.24, length, 0.26), mat(color), 0, -length / 2, 0, pivot);
+    return pivot;
+  }
+  const armL = limb(-0.6, 1.5, 0.7, 0xc77f25);
+  const armR = limb(0.6, 1.5, 0.7, 0xc77f25);
+  const legL = limb(-0.24, 0.72, 0.65, 0x4b586c);
+  const legR = limb(0.24, 0.72, 0.65, 0x4b586c);
+  [legL, legR].forEach(leg => {
+    mesh(boxG(0.3, 0.14, 0.4), mat(0x2b3547), 0, -0.65, 0.06, leg);
+  });
+
+  const jetpack = new THREE.Group();
+  body.add(jetpack);
+  mesh(boxG(0.5, 0.55, 0.15), mat(0x3a4456), 0, 1.2, -0.4, jetpack);
+  [-0.25, 0.25].forEach(x => {
+    mesh(cylG(0.18, 0.18, 0.8, 10), mat(0xd9453b), x, 1.2, -0.57, jetpack);
+    mesh(coneG(0.18, 0.25, 10), mat(0xdfe7ef), x, 1.72, -0.57, jetpack);
+    mesh(cylG(0.1, 0.15, 0.16, 8), mat(0x242a35), x, 0.74, -0.57, jetpack);
+  });
+
+  const boots = [legL, legR].map(leg => {
+    const boot = new THREE.Group();
+    leg.add(boot);
+    mesh(boxG(0.4, 0.28, 0.54), mat(0xff3b30, 0x440800), 0, -0.6, 0.08, boot);
+    mesh(boxG(0.44, 0.08, 0.58), mat(0xffffff), 0, -0.74, 0.08, boot);
+    [-0.23, 0.23].forEach(x => {
+      mesh(boxG(0.05, 0.14, 0.34), mat(0xffd23f, 0x806000), x, -0.52, -0.04, boot);
+    });
+    return boot;
+  });
+
+  const hat = new THREE.Group();
+  hat.position.y = 0.34;
+  head.add(hat);
+  mesh(cylG(0.72, 0.72, 0.08, 14), mat(0x4a2c9d), 0, 0.03, 0, hat);
+  mesh(coneG(0.47, 1.1, 12), mat(0x5b38c0), 0, 0.6, 0, hat);
+  mesh(cylG(0.43, 0.46, 0.14, 12), mat(0xffd23f, 0x604800), 0, 0.15, 0, hat);
+  mesh(rockG(0.12), mat(0xfff27a, 0xaa9020), 0, 1.2, 0, hat);
+
+  scene.add(root);
+  return { root: root, body: body, head: head, antenna: antenna, armL: armL, armR: armR,
+    legL: legL, legR: legR, jetpack: jetpack, boots: boots, hat: hat };
+}
+const robot = buildRobot();
+let walkPhase = 0;
+let emitTimer = 0;
+
+function animateRobot(t, dt) {
+  const eq = ai.equipment;
+  robot.jetpack.visible = eq === 'jetpack';
+  robot.hat.visible = eq === 'hat';
+  robot.boots.forEach(b => { b.visible = eq === 'boots'; });
+  robot.antenna.visible = eq !== 'hat';
+
+  robot.root.position.set(ai.x, ai.y, ai.z);
+  robot.root.rotation.y = ai.rotY;
+
+  const walking = ai.moving && eq !== 'jetpack' && ai.air < 0.05;
+  if (walking) walkPhase += dt * (eq === 'boots' ? 17 : 10);
+  const swing = walking ? Math.sin(walkPhase) * 0.7 : 0;
+  robot.legL.rotation.x = eq === 'jetpack' ? 0.25 : swing;
+  robot.legR.rotation.x = eq === 'jetpack' ? 0.25 : -swing;
+
+  const airborne = ai.air > 0.15;
+  const warming = ai.thought.indexOf('Wärme') === 0;
+  if (airborne) {
+    robot.armL.rotation.set(0, 0, -2.4);
+    robot.armR.rotation.set(0, 0, 2.4);
+  } else if (warming) {
+    robot.armL.rotation.set(-1.4 + Math.sin(t * 5) * 0.1, 0, 0);
+    robot.armR.rotation.set(-1.4 - Math.sin(t * 5) * 0.1, 0, 0);
+  } else {
+    robot.armL.rotation.set(-swing, 0, 0);
+    robot.armR.rotation.set(swing, 0, 0);
+  }
+  robot.head.rotation.z = ai.thought.indexOf('Hä?') === 0 ? Math.sin(t * 5) * 0.25 : 0;
+
+  let bob = walking ? Math.abs(Math.sin(walkPhase)) * 0.07 : Math.sin(t * 2) * 0.02;
+  if (eq === 'hat') bob = Math.abs(Math.sin(t * 5)) * 0.28;
+  robot.body.position.y = bob;
+
+  emitTimer -= dt;
+  if (emitTimer <= 0) {
+    if (eq === 'jetpack') {
+      emitTimer = 0.04;
+      const bx = ai.x - Math.sin(ai.rotY) * 0.57;
+      const bz = ai.z - Math.cos(ai.rotY) * 0.57;
+      spawnParticle(bx, ai.y + 0.65, bz, Math.random() > 0.5 ? 0xff7a1a : 0xffd23f, -2.2, 0.35);
+    } else if (eq === 'hat') {
+      emitTimer = 0.07;
+      const colors = [0xfff27a, 0xc58bff, 0x7ff0ff];
+      spawnParticle(ai.x, ai.y + 2.2 + Math.random(), ai.z, colors[Math.floor(Math.random() * 3)], -0.9, 1.1);
+    } else if (eq === 'boots' && ai.moving) {
+      emitTimer = 0.09;
+      spawnParticle(ai.x, ai.y + 0.15, ai.z, 0xffffff, 0.5, 0.4);
+    }
+  }
+}
+
