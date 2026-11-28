@@ -12,7 +12,8 @@ const ai = {
   x: 0, y: 0, z: 0, rotY: 0, air: 0, vy: 0, hover: 0,
   equipment: 'none', coins: 0, thought: 'Erkunde die Insel...', moving: false,
   state: 'idle', timer: 1, path: [], pathIndex: 0, targetId: null, goal: null,
-  cooldowns: new Map(), simTime: 0, scanTimer: 0, stuckTimer: 0, stuckX: 0, stuckZ: 0,
+  cooldowns: new Map(), memory: new Map(), visitedZones: new Map(), lastZone: '',
+  mode: 'balanced', paused: false, xp: 0, decisions: 0, simTime: 0, scanTimer: 0, stuckTimer: 0, stuckX: 0, stuckZ: 0,
   noticeTimer: 0
 };
 
@@ -50,6 +51,16 @@ function buildItemMesh(type) {
     mesh(coneG(0.2, 0.7, 5), mat(0xffd000, 0xcc8800), 0.12, 0.38, 0.1, flames).castShadow = false;
     mesh(coneG(0.18, 0.6, 5), mat(0xff9a00, 0xaa5500), -0.17, 0.33, -0.08, flames).castShadow = false;
     g.userData.flames = flames;
+  } else if (type === 'beacon') {
+    mesh(cylG(0.7, 0.9, 0.24, 12), mat(0x283c55), 0, 0.12, 0, g);
+    mesh(cylG(0.12, 0.16, 1.35, 8), mat(0x6b8297), 0, 0.82, 0, g);
+    const orb = mesh(sphereG(0.36, 16, 12), mat(0x66f2ff, 0x3bddeb), 0, 1.65, 0, g);
+    const ring = mesh(new THREE.TorusGeometry(0.68, 0.07, 8, 24), mat(0x9bfbff, 0x4bdcea), 0, 1.3, 0, g);
+    ring.rotation.x = Math.PI / 2;
+    const light = new THREE.PointLight(0x45dff5, 1.8, 13, 2);
+    light.position.set(0, 1.7, 0);
+    g.add(light);
+    g.userData.beacon = { orb: orb, ring: ring, light: light };
   } else {
     const box = new THREE.Group();
     g.add(box);
@@ -138,6 +149,11 @@ function animateItems(t, dt) {
         fire++;
       }
       if (Math.random() < dt * 5) spawnParticle(item.x, 1.1, item.z, 0xff9a2a, 1.6, 0.9);
+    } else if (item.type === 'beacon') {
+      const pulse = 1 + Math.sin(t * 3.2 + item.id) * 0.12;
+      u.beacon.orb.scale.setScalar(pulse);
+      u.beacon.ring.rotation.z = t * 0.9 + item.id;
+      u.beacon.light.intensity = 1.4 + Math.sin(t * 4 + item.id) * 0.5;
     } else {
       item.shake = Math.max(0, item.shake - dt);
       u.box.rotation.z = Math.sin(item.shake * 35) * item.shake * 0.18;
