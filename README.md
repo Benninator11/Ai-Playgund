@@ -57,9 +57,13 @@ Die 3D-Darstellung basiert auf [Three.js](https://threejs.org/). Der Multiplayer
 - **Jetpack:** Die KI kann schweben
 - **Speed-Boots:** Erhöhen die Bewegungsgeschwindigkeit
 - **Zauberhut:** Kosmetische Ausrüstung
+- 30 Item-Arten: 10 Grund-Items und 20 neue Spezial-Items mit eigenen 3D-Modellen, Animationen und Effekten
+- Die Insel startet automatisch mit allen Item-Arten; eingesammelte Welt-Items werden nach und nach ersetzt
+- Spezialeffekte: Münzmagnet, Doppel-XP, Radar, Glücksbonus, Sprung-Booster, Teleport, Zeitkristall und mehrere Heil-/Energie-Funde
+- Wechselnde Expedition-Aufgaben mit XP- und Münzbelohnungen
 - Platzierbare Sprungpads, Lagerfeuer, Holzkisten, Goldmünzen, Signal-Beacons, Energie-Kristalle, Medkits, XP-Sterne, Speed-Orbs und Schild-Orbs
 - Signal-Beacons geben der KI Erfahrungspunkte und werden als langfristige Ziele gespeichert
-- KI zurücksetzen und platzierte Objekte entfernen
+- KI zurücksetzen, Welt-Items neu verteilen und platzierte Objekte entfernen
 
 ### Kamera und Multiplayer
 - Freie Kamera und KI-Verfolgungsmodus
