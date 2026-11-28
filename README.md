@@ -32,8 +32,11 @@ Die 3D-Darstellung basiert auf [Three.js](https://threejs.org/). Der Multiplayer
 - Vier Verhaltensprofile: Ausgeglichen, Entdecker, Sammler und Neugierig
 - Lernende Interessen: Die KI passt ihre Objekt-Bewertung an frühere Interaktionen an
 - Energieverwaltung mit Aufladen an Kristallen, Lagerfeuern oder durch Pausen
-- Lebenspunkte mit Health-Bar, langsamer Regeneration und Hitzeschaden am Vulkanplateau
-- Medkits heilen; Schild-Orbs schützen zeitweise vor Vulkanhitze
+- Lebenspunkte mit Health-Bar und langsamer Regeneration
+- Drei Gefahrenzonen: Vulkanhitze, giftiger Sumpf und elektrisches Feld
+- Die KI verliert je nach Gefahrenzone HP, warnt vor Gefahr und sucht automatisch einen Fluchtweg
+- Rote Gefahrenkreise auf der Minikarte zeigen die Risikobereiche
+- Medkits heilen; Schild-Orbs schützen zeitweise vor allen Gefahrenzonen
 - Speed-Orbs geben einen zeitlich begrenzten Temposchub; XP-Sterne geben zusätzliche Erfahrung
 - Alternative Ausweichrouten, wenn Wege blockiert sind
 - Pause/Fortsetzen und XP-/Level-Fortschritt
@@ -52,7 +55,7 @@ Die 3D-Darstellung basiert auf [Three.js](https://threejs.org/). Der Multiplayer
 - Freie Kamera und KI-Verfolgungsmodus
 - Minikarte mit KI-Position, Zielen, Landmarken und aktuellem Weg
 - Dynamischer Tag-/Nachtzyklus
-- Leuchtturm, Kristallgarten, Vulkanplateau und Sternwarte als neue Orientierungspunkte
+- Leuchtturm, Kristallgarten, Vulkanplateau, Sternwarte, giftiger Sumpf und Elektrofeld als Orientierungspunkte
 - Inselradius auf 90 Einheiten erweitert
 - Tastatur- und Maussteuerung am Desktop
 - Touch-Steuerung für Smartphones und Tablets mit virtuellem Bewegungsstick, separater Kamera-Steuerung und Höhen-Tasten
