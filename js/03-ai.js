@@ -26,12 +26,55 @@ function walkable(x, z, ignoreId) {
 }
 const GRID_HALF = 148;
 const GRID_N = GRID_HALF * 2 + 1;
-const staticGrid = new Uint8Array(GRID_N * GRID_N);
-for (let gz = 0; gz < GRID_N; gz++) {
-  for (let gx = 0; gx < GRID_N; gx++) {
-    staticGrid[gz * GRID_N + gx] = walkableStatic(gx - GRID_HALF, gz - GRID_HALF) ? 1 : 0;
+
+/* Das statische Navigationsgitter wird in zwei linearen Durchläufen gebaut:
+   zuerst Wasser/Rand/Brücke, danach die Hindernis-Kreise. Dadurch muss nicht
+   für jede der fast 90.000 Zellen erneut die komplette Hindernisliste laufen. */
+function buildStaticNavigationGrid() {
+  const grid = new Uint8Array(GRID_N * GRID_N);
+  const walkRadiusSq = WALK_R * WALK_R;
+  const pondRadiusSq = (POND.r + 0.5) * (POND.r + 0.5);
+
+  for (let gz = 0; gz < GRID_N; gz++) {
+    const z = gz - GRID_HALF;
+    const row = gz * GRID_N;
+    for (let gx = 0; gx < GRID_N; gx++) {
+      const x = gx - GRID_HALF;
+      if (x * x + z * z > walkRadiusSq) continue;
+      if (!onBridgeDeck(x, z)) {
+        const dx = Math.abs(x - POND.x);
+        const dz = Math.abs(z - POND.z);
+        if (dx < BRIDGE.half - 0.8 && dz < 2.1) continue;
+        const pondDx = x - POND.x;
+        const pondDz = z - POND.z;
+        if (pondDx * pondDx + pondDz * pondDz < pondRadiusSq) continue;
+      }
+      grid[row + gx] = 1;
+    }
   }
+
+  for (const obstacle of obstacles) {
+    const reach = obstacle.r + AI_R;
+    const reachSq = reach * reach;
+    const minGX = Math.max(0, Math.ceil(obstacle.x - reach) + GRID_HALF);
+    const maxGX = Math.min(GRID_N - 1, Math.floor(obstacle.x + reach) + GRID_HALF);
+    const minGZ = Math.max(0, Math.ceil(obstacle.z - reach) + GRID_HALF);
+    const maxGZ = Math.min(GRID_N - 1, Math.floor(obstacle.z + reach) + GRID_HALF);
+    for (let gz = minGZ; gz <= maxGZ; gz++) {
+      const z = gz - GRID_HALF;
+      const dz = z - obstacle.z;
+      const row = gz * GRID_N;
+      for (let gx = minGX; gx <= maxGX; gx++) {
+        const x = gx - GRID_HALF;
+        if (onBridgeDeck(x, z)) continue;
+        const dx = x - obstacle.x;
+        if (dx * dx + dz * dz < reachSq) grid[row + gx] = 0;
+      }
+    }
+  }
+  return grid;
 }
+const staticGrid = buildStaticNavigationGrid();
 function lineClear(ax, az, bx, bz, ignoreId) {
   const steps = Math.max(1, Math.ceil(dist2d(ax, az, bx, bz) / 0.2));
   for (let i = 1; i <= steps; i++) {
