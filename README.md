@@ -22,7 +22,9 @@ Die 3D-Darstellung basiert auf [Three.js](https://threejs.org/). Der Multiplayer
 ### 3D-Spielwelt
 - Große Insel mit Bäumen, Felsen, Ruinen, Teich und Holzbrücke
 - Erweiterte Außenregion mit Frostbucht, Windklippen, Schiffswrack und Dünenfeld
-- Animiertes Wasser, Wolken, Beleuchtung und Schatten
+- Animiertes Wasser mit reduzierter Geometrie und begrenzter Update-Frequenz, Wolken, Beleuchtung und Schatten
+- Instanzierte Grashalme, Bäume, Blüten und Felsen für deutlich weniger Draw Calls
+- Adaptive Renderauflösung, die die Bildrate beobachtet und die Pixeldichte bei Bedarf automatisch anpasst
 
 ### Autonome KI
 - Erkundet die Insel selbstständig
@@ -35,6 +37,7 @@ Die 3D-Darstellung basiert auf [Three.js](https://threejs.org/). Der Multiplayer
 - Priorisiert Medkits bei niedriger Gesundheit und Energiequellen bei niedrigem Akku; ruht nur, wenn keine passende Aufladung erreichbar ist
 - Vier Verhaltensprofile: Ausgeglichen, Entdecker, Sammler und Neugierig
 - Lernende Interessen: Die KI passt ihre Objekt-Bewertung an frühere Interaktionen an
+- Natürliche, situationsabhängige Gedankenblasen: Die KI kommentiert Orte, Gebäude, Items, Energie und Erkundungen mit wechselnden inneren Monologen
 - Energieverwaltung mit Aufladen an Kristallen, Lagerfeuern oder durch Pausen
 - Lebenspunkte mit Health-Bar und langsamer Regeneration
 - Drei Gefahrenzonen: Vulkanhitze, giftiger Sumpf und elektrisches Feld
