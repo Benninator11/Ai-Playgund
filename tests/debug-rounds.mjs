@@ -43,7 +43,7 @@ round('2/4 – Instancing, Wasserlast und adaptive Renderqualität', () => {
   assert.match(world, /grassBatches\.concat\(flowerBatches\)\.forEach\(finishInstanceBatch\)/);
   assert.match(world, /treeTrunks/);
   assert.match(world, /scatteredRockBatches/);
-  assert.match(world, /? 36 : 56/);
+  assert.ok(world.includes("? 36 : 56"), 'Mobile/desktop water mesh quality setting missing');
   assert.match(world, /t - lastOceanUpdate < 1 \/ 24/);
   assert.match(world, /activePixelRatio/);
   assert.match(app, /function adaptRenderQuality/);
