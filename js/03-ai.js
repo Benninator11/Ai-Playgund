@@ -24,7 +24,7 @@ function walkable(x, z, ignoreId) {
   }
   return true;
 }
-const GRID_HALF = 88;
+const GRID_HALF = 148;
 const GRID_N = GRID_HALF * 2 + 1;
 const staticGrid = new Uint8Array(GRID_N * GRID_N);
 for (let gz = 0; gz < GRID_N; gz++) {
@@ -208,7 +208,9 @@ function explorationScore(x, z) {
   const visits = history ? history.visits : 0;
   const ageBonus = history ? Math.min(7, (ai.simTime - history.lastSeen) * 0.08) : 9;
   const distance = dist2d(x, z, ai.x, ai.z);
-  const landmarkBonus = dist2d(x, z, 42, 20) < 8 || dist2d(x, z, -38, 33) < 9 || dist2d(x, z, 24, 68) < 12 || dist2d(x, z, -61, -50) < 11 ? 2.8 : 0;
+  const knownLandmark = dist2d(x, z, 42, 20) < 8 || dist2d(x, z, -38, 33) < 9 || dist2d(x, z, 24, 68) < 12 || dist2d(x, z, -61, -50) < 11;
+  const outerLandmark = OUTER_LANDMARKS.some(mark => dist2d(x, z, mark.x, mark.z) < 14);
+  const landmarkBonus = knownLandmark ? 2.8 : outerLandmark ? 3.4 : 0;
   return ageBonus + landmarkBonus - visits * 3 - Math.abs(distance - 22) * 0.08 + Math.random() * 1.4;
 }
 
