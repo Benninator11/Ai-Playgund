@@ -32,6 +32,9 @@ Die 3D-Darstellung basiert auf [Three.js](https://threejs.org/). Der Multiplayer
 - Vier Verhaltensprofile: Ausgeglichen, Entdecker, Sammler und Neugierig
 - Lernende Interessen: Die KI passt ihre Objekt-Bewertung an frühere Interaktionen an
 - Energieverwaltung mit Aufladen an Kristallen, Lagerfeuern oder durch Pausen
+- Lebenspunkte mit Health-Bar, langsamer Regeneration und Hitzeschaden am Vulkanplateau
+- Medkits heilen; Schild-Orbs schützen zeitweise vor Vulkanhitze
+- Speed-Orbs geben einen zeitlich begrenzten Temposchub; XP-Sterne geben zusätzliche Erfahrung
 - Alternative Ausweichrouten, wenn Wege blockiert sind
 - Pause/Fortsetzen und XP-/Level-Fortschritt
 - Umgeht Hindernisse und sucht bei Bedarf neue Wege
@@ -41,7 +44,7 @@ Die 3D-Darstellung basiert auf [Three.js](https://threejs.org/). Der Multiplayer
 - **Jetpack:** Die KI kann schweben
 - **Speed-Boots:** Erhöhen die Bewegungsgeschwindigkeit
 - **Zauberhut:** Kosmetische Ausrüstung
-- Platzierbare Sprungpads, Lagerfeuer, Holzkisten, Goldmünzen, Signal-Beacons und Energie-Kristalle
+- Platzierbare Sprungpads, Lagerfeuer, Holzkisten, Goldmünzen, Signal-Beacons, Energie-Kristalle, Medkits, XP-Sterne, Speed-Orbs und Schild-Orbs
 - Signal-Beacons geben der KI Erfahrungspunkte und werden als langfristige Ziele gespeichert
 - KI zurücksetzen und platzierte Objekte entfernen
 
