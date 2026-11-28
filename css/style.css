@@ -451,3 +451,65 @@ body.nohud #aiHealthHud { display: none; }
 .island-event-card[data-state="active"] { border-color: rgba(167, 224, 255, .6); }
 .island-event-card[data-state="success"] { border-color: rgba(104, 234, 176, .62); background: linear-gradient(135deg, rgba(34, 111, 87, .4), rgba(20, 47, 56, .66)); }
 .island-event-card[data-state="failed"] { border-color: rgba(255, 190, 130, .45); }
+
+
+/* Additional autonomous residents, social conversations and persistent island chronicle. */
+.social-ai-label {
+  position: absolute;
+  z-index: 4;
+  display: none;
+  min-width: 90px;
+  max-width: 190px;
+  padding: 5px 8px;
+  border: 1px solid rgba(255,255,255,.48);
+  border-radius: 10px;
+  background: rgba(15, 33, 51, .84);
+  color: #fff;
+  text-align: center;
+  font-size: 10px;
+  line-height: 1.35;
+  box-shadow: 0 4px 16px rgba(0,0,0,.2);
+  pointer-events: none;
+  backdrop-filter: blur(7px);
+}
+.social-ai-label strong { display: block; color: #d7efff; font-size: 10px; white-space: nowrap; }
+.social-ai-speech {
+  display: block;
+  margin-top: 3px;
+  padding-top: 3px;
+  border-top: 1px solid rgba(255,255,255,.17);
+  color: #fff4c9;
+  white-space: normal;
+}
+.social-ai-speech[hidden] { display: none; }
+.social-roster-card, .longplay-card {
+  margin-top: 8px;
+  padding: 8px 9px;
+  border: 1px solid rgba(255,255,255,.17);
+  border-radius: 10px;
+  background: rgba(8, 24, 42, .34);
+  color: #e6f4ff;
+  font-size: 10px;
+  line-height: 1.45;
+}
+.social-roster-heading, .longplay-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 4px;
+  color: #bfeaff;
+  font-size: 11px;
+}
+.social-roster-heading span { font-size: 13px; }
+#socialAIStatus { color: #f0e5ff; }
+#socialAIList { margin-top: 4px; color: #a9c5d9; font-size: 9px; }
+.longplay-heading span { color: #e5d09c; font-variant-numeric: tabular-nums; }
+#longPlayRank { display: block; margin-bottom: 3px; color: #ffe3a2; font-size: 11px; }
+#longPlayStats { color: #d0e4ef; font-variant-numeric: tabular-nums; }
+#longPlayGoal { margin-top: 4px; color: #a9d8e9; font-size: 9px; }
+@media (max-width: 700px) {
+  .social-ai-label { max-width: 140px; font-size: 9px; padding: 4px 6px; }
+  .social-ai-label strong { font-size: 9px; }
+  .social-roster-card, .longplay-card { padding: 7px; }
+}
