@@ -22,7 +22,8 @@
   }
 
   try {
-    window.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    var compactGpu = window.matchMedia('(max-width: 700px)').matches || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4);
+    window.renderer = new THREE.WebGLRenderer({ antialias: !compactGpu, powerPreference: 'high-performance' });
   } catch (error) {
     showFatal('WebGL ist in diesem Browser nicht verfügbar.');
     return;
