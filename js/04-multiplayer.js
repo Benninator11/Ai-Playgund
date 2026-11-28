@@ -71,7 +71,8 @@ const ui = {
   name: $('nameInput'), host: $('hostBtn'), hostBox: $('hostBox'), hostId: $('hostIdOut'), copy: $('copyBtn'),
   join: $('joinInput'), joinBtn: $('joinBtn'), leave: $('leaveBtn'), status: $('status'), list: $('playerList'),
   bubble: $('bubble'), bubbleText: $('bubbleText'), bubbleCoins: $('bubbleCoins'), toast: $('toast'),
-  aiMode: $('aiMode'), pauseAI: $('pauseAIBtn'), aiStats: $('aiStats')
+  aiMode: $('aiMode'), pauseAI: $('pauseAIBtn'), aiStats: $('aiStats'),
+  netQuality: $('netQuality'), chatLog: $('chatLog'), chatInput: $('chatInput'), chatForm: $('chatForm')
 };
 
 let myName = 'Spieler-' + Math.floor(100 + Math.random() * 900);
@@ -80,6 +81,9 @@ ui.name.value = myName;
 let myColor = COLORS[0];
 
 let toastTimer = null;
+let reconnectTimer = null;
+let reconnectAttempts = 0;
+let lastChatSentAt = 0;
 function toast(message) {
   ui.toast.textContent = message;
   ui.toast.classList.add('show');
@@ -87,6 +91,72 @@ function toast(message) {
   toastTimer = setTimeout(() => ui.toast.classList.remove('show'), 2600);
 }
 function setStatus(text) { ui.status.textContent = text; }
+
+function updateNetworkQuality() {
+  if (!ui.netQuality) return;
+  if (net.mode === 'hosting') {
+    const values = net.connections.map(c => c.ping).filter(v => Number.isFinite(v));
+    const avg = values.length ? Math.round(values.reduce((a, b) => a + b, 0) / values.length) : null;
+    ui.netQuality.textContent = net.connections.length + ' Client(s) · ' + (avg === null ? 'Ping wird gemessen' : 'Ø ' + avg + ' ms');
+  } else if (net.mode === 'client' || net.mode === 'joining') {
+    ui.netQuality.textContent = net.latency === null ? 'Verbindung · Ping wird gemessen' : 'Ping ' + Math.round(net.latency) + ' ms';
+  } else {
+    ui.netQuality.textContent = 'Einzelspieler · kein Ping';
+  }
+}
+
+function addChatMessage(name, message, system) {
+  if (!ui.chatLog) return;
+  const line = document.createElement('div');
+  line.className = 'chat-line' + (system ? ' system' : '');
+  const time = document.createElement('span');
+  time.className = 'chat-time';
+  time.textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  line.appendChild(time);
+  if (!system) {
+    const author = document.createElement('strong');
+    author.textContent = cleanName(name) + ': ';
+    line.appendChild(author);
+  }
+  line.appendChild(document.createTextNode(String(message).slice(0, 160)));
+  ui.chatLog.appendChild(line);
+  while (ui.chatLog.children.length > 60) ui.chatLog.removeChild(ui.chatLog.firstChild);
+  ui.chatLog.scrollTop = ui.chatLog.scrollHeight;
+}
+
+function broadcastChat(name, message, system) {
+  const safeText = String(message).slice(0, 160);
+  const payload = system ? { type: 'CHAT_SYSTEM', text: safeText } : { type: 'CHAT', name: cleanName(name), text: safeText };
+  addChatMessage(name, safeText, !!system);
+  net.connections.forEach(entry => safeSend(entry.conn, payload));
+}
+
+function sendChatMessage() {
+  const message = ui.chatInput.value.trim().slice(0, 160);
+  if (!message) return;
+  const now = Date.now();
+  if (now - lastChatSentAt < 650) {
+    toast('Bitte einen Moment zwischen Nachrichten warten.');
+    return;
+  }
+  lastChatSentAt = now;
+  ui.chatInput.value = '';
+  if (net.mode === 'hosting') broadcastChat(myName, message, false);
+  else if (net.mode === 'client') safeSend(net.hostConn, { type: 'CHAT', text: message });
+  else if (net.mode === 'local') addChatMessage(myName, message, false);
+  else toast('Der Raum wird noch verbunden.');
+}
+
+ui.chatForm.addEventListener('submit', event => {
+  event.preventDefault();
+  sendChatMessage();
+});
+ui.chatInput.addEventListener('keydown', event => {
+  if (event.key === 'Enter' && !event.shiftKey) {
+    event.preventDefault();
+    sendChatMessage();
+  }
+});
 
 function renderPlayerList() {
   ui.list.textContent = '';
@@ -123,7 +193,12 @@ const net = {
   hostConn: null,
   session: 0,
   lastSync: 0,
-  joinTimeout: null
+  joinTimeout: null,
+  latency: null,
+  lastPingAt: 0,
+  lastPingSentAt: 0,
+  lastHostId: '',
+  playerCount: 1
 };
 function isAuthority() { return net.mode === 'local' || net.mode === 'hosting'; }
 
@@ -133,9 +208,14 @@ function updateNetButtons() {
   ui.joinBtn.disabled = !local;
   ui.join.disabled = !local;
   ui.leave.disabled = local;
+  updateNetworkQuality();
 }
 
-function leaveSession(statusText) {
+function leaveSession(statusText, reconnecting) {
+  clearTimeout(reconnectTimer);
+  reconnectTimer = null;
+  if (!reconnecting) reconnectAttempts = 0;
+  if (!reconnecting && net.mode === 'client' && net.hostConn && net.hostConn.open) safeSend(net.hostConn, { type: 'LEAVE' });
   net.session++; /* Alte Callbacks werden ab jetzt ignoriert */
   clearTimeout(net.joinTimeout);
   const peer = net.peer;
@@ -143,6 +223,8 @@ function leaveSession(statusText) {
   net.peer = null;
   net.hostConn = null;
   net.connections = [];
+  net.latency = null;
+  net.playerCount = 1;
   net.mode = 'local';
   net.isHost = false;
   if (peer) peer.destroy();
@@ -160,6 +242,7 @@ function leaveSession(statusText) {
   }
   setStatus(statusText || 'Lokal');
   updateNetButtons();
+  updateNetworkQuality();
   renderPlayerList();
 }
 
@@ -192,7 +275,9 @@ function describePeerError(err) {
 
 function updateHostStatus() {
   const n = net.connections.length;
-  setStatus(n ? 'Host · ' + n + (n === 1 ? ' Mitspieler' : ' Mitspieler') + ' verbunden' : 'Warte auf Mitspieler...');
+  net.playerCount = n + 1;
+  setStatus('Host · ' + net.playerCount + '/' + (MAX_CLIENTS + 1) + ' Spieler');
+  updateNetworkQuality();
 }
 
 function hostRoom() {
@@ -243,8 +328,10 @@ function handleIncoming(conn, session) {
       setTimeout(() => conn.close(), 500);
       return;
     }
-    entry = { conn: conn, id: conn.peer, name: 'Spieler', color: nextColor(), pos: null, lastSeen: performance.now() };
+    entry = { conn: conn, id: conn.peer, name: 'Spieler', color: nextColor(), pos: null,
+      lastSeen: performance.now(), lastPingAt: 0, pingSentAt: 0, ping: null, lastChatAt: 0 };
     net.connections.push(entry);
+    safeSend(conn, { type: 'WELCOME', protocol: 2, host: cleanName(myName), maxClients: MAX_CLIENTS });
     updateHostStatus();
   });
   conn.on('data', data => {
@@ -266,18 +353,41 @@ function dropClient(entry) {
   removeDrone(entry.id);
   entry.conn.close();
   updateHostStatus();
+  broadcastChat('System', entry.name + ' hat den Raum verlassen.', true);
 }
 
 function handleClientMessage(entry, data) {
   if (!data || typeof data !== 'object') return;
   entry.lastSeen = performance.now();
-  if (data.type === 'PLAYER_MOVE') {
+  if (data.type === 'HELLO') {
+    entry.name = cleanName(data.name);
+    safeSend(entry.conn, { type: 'WELCOME', protocol: 2, host: cleanName(myName), maxClients: MAX_CLIENTS });
+  } else if (data.type === 'PING') {
+    if (Number.isFinite(data.sentAt)) safeSend(entry.conn, { type: 'PONG', sentAt: data.sentAt });
+  } else if (data.type === 'PONG') {
+    if (Number.isFinite(data.sentAt) && data.sentAt === entry.pingSentAt) {
+      entry.ping = Math.max(0, Math.min(9999, Date.now() - data.sentAt));
+      updateHostStatus();
+    }
+  } else if (data.type === 'CHAT') {
+    const message = typeof data.text === 'string' ? data.text.trim().slice(0, 160) : '';
+    const now = Date.now();
+    if (message && now - entry.lastChatAt >= 600) {
+      entry.lastChatAt = now;
+      broadcastChat(entry.name, message, false);
+    }
+  } else if (data.type === 'LEAVE') {
+    dropClient(entry);
+  } else if (data.type === 'PLAYER_MOVE') {
     if (!isNum(data.x) || !isNum(data.y) || !isNum(data.z)) return;
     const first = !entry.pos;
     entry.name = cleanName(data.name);
     entry.pos = { x: clamp(data.x, -150, 150), y: clamp(data.y, -5, 120), z: clamp(data.z, -150, 150) };
     upsertDrone(entry.id, entry.name, entry.color, entry.pos.x, entry.pos.y, entry.pos.z);
-    if (first) toast(entry.name + ' ist beigetreten.');
+    if (first) {
+      toast(entry.name + ' ist beigetreten.');
+      broadcastChat('System', entry.name + ' ist beigetreten.', true);
+    }
   } else if (data.type === 'PLACE_ITEM') {
     const error = hostPlaceItem(data.itemType, data.x, data.z);
     if (error) safeSend(entry.conn, { type: 'NOTICE', text: error });
@@ -294,9 +404,11 @@ function handleClientMessage(entry, data) {
   }
 }
 
-function joinRoom() {
+function joinRoom(isReconnect) {
   if (net.mode !== 'local' || !peerAvailable()) return;
+  if (!isReconnect) reconnectAttempts = 0;
   const hostId = ui.join.value.trim();
+  net.lastHostId = hostId;
   if (!hostId) {
     toast('Bitte zuerst eine Host-ID einfügen.');
     return;
@@ -308,10 +420,12 @@ function joinRoom() {
   updateNetButtons();
   const peer = new Peer();
   net.peer = peer;
+  let connectionOpened = false;
   const fail = message => {
     if (session !== net.session) return;
     if (message) toast(message);
-    leaveSession('Verbindung getrennt');
+    if (isReconnect && reconnectAttempts < 3) scheduleReconnect(hostId, message);
+    else leaveSession('Verbindung getrennt');
   };
   net.joinTimeout = setTimeout(() => fail('Zeitüberschreitung. Eventuell blockiert eine Firewall die Verbindung.'), 15000);
 
@@ -323,27 +437,73 @@ function joinRoom() {
     net.hostConn = conn;
     conn.on('open', () => {
       if (session !== net.session) return;
+      connectionOpened = true;
+      net.lastSync = performance.now();
+      safeSend(conn, { type: 'HELLO', protocol: 2, name: cleanName(myName) });
       sendPlayerMove();
+      setStatus('Verbunden · Spielwelt wird synchronisiert …');
+      updateNetworkQuality();
     });
     conn.on('data', data => {
       if (session !== net.session) return;
       handleHostMessage(data);
     });
-    conn.on('close', () => fail('Die Verbindung zum Host wurde beendet.'));
-    conn.on('error', () => fail('Fehler in der Verbindung zum Host.'));
+    conn.on('close', () => {
+      if (session !== net.session) return;
+      if (connectionOpened) scheduleReconnect(hostId, 'Die Verbindung zum Host wurde beendet.');
+      else fail('Die Verbindung zum Host wurde beendet.');
+    });
+    conn.on('error', () => {
+      if (session !== net.session) return;
+      if (connectionOpened) scheduleReconnect(hostId, 'Fehler in der Verbindung zum Host.');
+      else fail('Fehler in der Verbindung zum Host.');
+    });
   });
   peer.on('error', err => {
     if (session !== net.session) return;
     const type = err && err.type;
-    /* Ein Ausfall der Vermittlung trennt eine bestehende Direktverbindung nicht */
-    if (net.mode === 'client' && (type === 'network' || type === 'server-error' || type === 'socket-error')) return;
-    fail(describePeerError(err));
+    /* Ein Ausfall der Vermittlung trennt eine bestehende Direktverbindung nicht. */
+    if (connectionOpened && (type === 'network' || type === 'server-error' || type === 'socket-error')) return;
+    if (connectionOpened) scheduleReconnect(hostId, describePeerError(err));
+    else fail(describePeerError(err));
   });
+}
+
+function scheduleReconnect(hostId, reason) {
+  if (net.mode !== 'client' && net.mode !== 'joining') return;
+  if (reconnectAttempts >= 3) {
+    toast((reason || 'Verbindung verloren.') + ' Automatische Neuverbindung fehlgeschlagen.');
+    leaveSession('Verbindung getrennt');
+    return;
+  }
+  reconnectAttempts++;
+  const attempt = reconnectAttempts;
+  leaveSession('Verbindung verloren · Versuch ' + attempt + '/3', true);
+  toast('Verbindung verloren. Neuer Versuch ' + attempt + '/3 …');
+  reconnectTimer = setTimeout(() => {
+    reconnectTimer = null;
+    if (net.mode === 'local') {
+      ui.join.value = hostId;
+      joinRoom(true);
+    }
+  }, 1400 * attempt);
 }
 
 function handleHostMessage(data) {
   if (!data || typeof data !== 'object') return;
   if (data.type === 'STATE_SYNC') applySync(data);
+  else if (data.type === 'WELCOME') {
+    if (data.protocol !== 2) toast('Hinweis: unterschiedliche Spielversionen.');
+    setStatus('Raum von ' + cleanName(data.host) + ' · verbinde …');
+  } else if (data.type === 'PING') {
+    if (Number.isFinite(data.sentAt)) safeSend(net.hostConn, { type: 'PONG', sentAt: data.sentAt });
+  } else if (data.type === 'PONG') {
+    if (Number.isFinite(data.sentAt) && data.sentAt === net.lastPingSentAt) {
+      net.latency = Math.max(0, Math.min(9999, Date.now() - data.sentAt));
+      updateNetworkQuality();
+    }
+  } else if (data.type === 'CHAT') addChatMessage(cleanName(data.name), String(data.text || '').slice(0, 160), false);
+  else if (data.type === 'CHAT_SYSTEM') addChatMessage('System', String(data.text || '').slice(0, 160), true);
   else if (data.type === 'NOTICE') toast(String(data.text).slice(0, 100));
   else if (data.type === 'ROOM_FULL') {
     toast('Der Raum ist voll.');
@@ -359,6 +519,7 @@ function applySync(data) {
   const first = net.mode !== 'client';
   if (first) {
     net.mode = 'client';
+    reconnectAttempts = 0;
     clearTimeout(net.joinTimeout);
     clearItems();
     ai.path = [];
@@ -372,6 +533,8 @@ function applySync(data) {
     toast('Du bist dem Raum beigetreten!');
   }
   net.lastSync = performance.now();
+  net.playerCount = Number.isFinite(data.playerCount) ? data.playerCount : net.playerCount;
+  setStatus('Verbunden als Client · ' + net.playerCount + ' Spieler');
   netTarget.x = k.x;
   netTarget.y = k.y;
   netTarget.z = k.z;
@@ -383,6 +546,7 @@ function applySync(data) {
   if (AI_MODES.includes(k.mode)) ai.mode = k.mode;
   if (typeof k.paused === 'boolean') ai.paused = k.paused;
   if (isNum(k.xp)) ai.xp = k.xp;
+  if (isNum(k.energy)) ai.energy = clamp(k.energy, 0, 100);
   if (isNum(k.zoneCount)) ai.zoneCount = k.zoneCount;
   updateAIControls();
   if (EQUIPMENT.includes(data.equipment) && ai.equipment !== data.equipment) {
@@ -441,7 +605,8 @@ function broadcastState() {
     }
   });
   const aiState = { x: round2(ai.x), y: round2(ai.y), z: round2(ai.z), rotY: round2(ai.rotY),
-    air: round2(ai.air), moving: ai.moving, mode: ai.mode, paused: ai.paused, xp: ai.xp, zoneCount: ai.visitedZones.size };
+    air: round2(ai.air), moving: ai.moving, mode: ai.mode, paused: ai.paused, xp: ai.xp,
+    energy: ai.energy, zoneCount: ai.visitedZones.size };
   net.connections.forEach(c => {
     const players = {};
     everyone.forEach(p => {
@@ -449,7 +614,7 @@ function broadcastState() {
     });
     safeSend(c.conn, {
       type: 'STATE_SYNC', ai: aiState, rotY: aiState.rotY, thought: bubbleThought(), equipment: ai.equipment,
-      coins: ai.coins, items: list, players: players, yourColor: c.color
+      coins: ai.coins, items: list, players: players, playerCount: everyone.length, yourColor: c.color
     });
   });
 }
@@ -458,15 +623,27 @@ function netTick() {
   const now = performance.now();
   if (net.mode === 'hosting') {
     net.connections.slice().forEach(c => {
-      if (now - c.lastSeen > 20000) dropClient(c);
+      if (now - c.lastSeen > 12000) {
+        dropClient(c);
+        return;
+      }
+      if (now - c.lastPingAt > 2200) {
+        c.lastPingAt = now;
+        c.pingSentAt = Date.now();
+        safeSend(c.conn, { type: 'PING', sentAt: c.pingSentAt });
+      }
     });
     broadcastState();
   } else if (net.mode === 'joining') {
     if (net.hostConn) sendPlayerMove();
   } else if (net.mode === 'client') {
-    if (now - net.lastSync > 20000) {
-      toast('Keine Daten mehr vom Host.');
-      leaveSession('Verbindung getrennt');
+    if (now - net.lastPingAt > 2200 && net.hostConn) {
+      net.lastPingAt = now;
+      net.lastPingSentAt = Date.now();
+      safeSend(net.hostConn, { type: 'PING', sentAt: net.lastPingSentAt });
+    }
+    if (now - net.lastSync > 12000) {
+      scheduleReconnect(net.lastHostId, 'Keine Daten mehr vom Host.');
     } else {
       sendPlayerMove();
     }
