@@ -114,7 +114,9 @@ function drawMiniMap(dt) {
   ctx.arc(pond.x, pond.y, POND.r * scale, 0, Math.PI * 2);
   ctx.fillStyle = '#43bde7';
   ctx.fill();
-  [[42,20,'#f4e3b0'],[-38,33,'#79efff'],[RUIN.x,RUIN.z,'#c6c1b2'],[24,68,'#ff8150'],[-61,-50,'#b4dff5']].forEach(([x,z,color]) => {
+  const mapLandmarks = [[42,20,'#f4e3b0'],[-38,33,'#79efff'],[RUIN.x,RUIN.z,'#c6c1b2'],[24,68,'#ff8150'],[-61,-50,'#b4dff5']];
+  OUTER_LANDMARKS.forEach(mark => mapLandmarks.push([mark.x, mark.z, mark.color]));
+  mapLandmarks.forEach(([x,z,color]) => {
     const p = point(x,z);
     ctx.beginPath(); ctx.arc(p.x,p.y,Math.max(2,size*.018),0,Math.PI*2);
     ctx.fillStyle=color; ctx.fill();
