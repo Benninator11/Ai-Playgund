@@ -13,66 +13,82 @@
 
 ## Über das Projekt
 
-**AI Playground** ist eine kleine 3D-Spielwelt direkt im Browser. Im Mittelpunkt steht ein autonomer KI-Roboter, der eine Insel erkundet, Objekte entdeckt und mit seiner Umgebung interagiert. Du kannst die Welt beobachten, selbst durch sie fliegen, Gegenstände platzieren und mit anderen Spielern gemeinsam spielen.
+**AI Playground** ist eine browserbasierte 3D-Spielwelt. Ein autonomer KI-Roboter erkundet eine Insel, entdeckt Objekte und interagiert mit seiner Umgebung. Du kannst die Welt beobachten, die Kamera frei bewegen, Gegenstände platzieren und gemeinsam mit anderen Spielern spielen.
 
-Die Insel wird mit [Three.js](https://threejs.org/) dargestellt. Für den Multiplayer verwendet das Projekt [PeerJS](https://peerjs.com/) und WebRTC.
+Die 3D-Darstellung basiert auf [Three.js](https://threejs.org/). Der Multiplayer nutzt [PeerJS](https://peerjs.com/) und WebRTC.
 
 ## Funktionen
 
 ### 3D-Spielwelt
-- Begehbare Insel mit Bäumen, Felsen, Ruinen und einem Teich
-- Holzbrücke, animiertes Wasser, Wolken und Partikeleffekte
-- Dynamische Beleuchtung und Schatten
+- Insel mit Bäumen, Felsen, Ruinen, Teich und Holzbrücke
+- Animiertes Wasser, Wolken, Beleuchtung und Schatten
 
 ### Autonome KI
 - Erkundet die Insel selbstständig
-- Erkennt Objekte in ihrer Umgebung und bewegt sich zu interessanten Punkten
-- Nutzt A*-Wegfindung mit Kollisionsprüfung und geglätteten Wegen
-- Kann Hindernisse umgehen und bei Problemen einen neuen Weg suchen
+- Erkennt Objekte und bewegt sich zu interessanten Punkten
+- A*-Wegfindung mit Kollisionsprüfung und geglätteten Wegen
+- Umgeht Hindernisse und sucht bei Bedarf neue Wege
 - Interagiert mit Münzen, Sprungpads, Lagerfeuern und Kisten
 
-### Ausrüstung und platzierbare Objekte
-- **Jetpack:** Die KI kann schwebend unterwegs sein
+### Ausrüstung und Objekte
+- **Jetpack:** Die KI kann schweben
 - **Speed-Boots:** Erhöhen die Bewegungsgeschwindigkeit
-- **Zauberhut:** Zusätzliche kosmetische Ausrüstung
-- **Sprungpad, Lagerfeuer, Holzkiste und Goldmünze:** Direkt in der Welt platzieren
-- KI zurücksetzen oder platzierte Objekte entfernen
+- **Zauberhut:** Kosmetische Ausrüstung
+- Platzierbare Sprungpads, Lagerfeuer, Holzkisten und Goldmünzen
+- KI zurücksetzen und platzierte Objekte entfernen
 
-### Kamera und Steuerung
-- Freie Kamera zum Erkunden der Insel
-- Kamera-Modus, der der KI folgt
-- Flugsteuerung mit Tastatur und Maus
-- HUD ein- und ausblenden
-
-### Multiplayer
-- Einen Raum erstellen und die Host-ID teilen
-- Mit einer Host-ID einem Raum beitreten
-- Spieler werden in der Welt als Drohnen dargestellt
-- Synchronisierung der KI, der platzierten Objekte und der Spielerpositionen
+### Kamera und Multiplayer
+- Freie Kamera und KI-Verfolgungsmodus
+- Tastatur- und Maussteuerung
+- Räume erstellen und per Host-ID beitreten
+- Spieler-Drohnen und Synchronisierung der gemeinsamen Spielwelt
 - Bis zu 7 beitretende Clients pro Host
+
+## Projektstruktur
+
+```text
+Ai-Playgund/
+├── index.html
+├── css/
+│   └── style.css
+└── js/
+    ├── bootstrap.js
+    ├── 01-world.js
+    ├── 02-entities.js
+    ├── 03-ai.js
+    ├── 04-multiplayer.js
+    ├── 05-controls.js
+    └── 06-app.js
+```
+
+| Datei | Aufgabe |
+| --- | --- |
+| `index.html` | HTML-Grundstruktur und Einbindung der Ressourcen |
+| `css/style.css` | Oberfläche, Panels, Buttons und responsive Layouts |
+| `js/bootstrap.js` | Prüft Three.js/WebGL und startet den Datei-Loader |
+| `js/01-world.js` | Renderer, Szene, Licht, Geometrie und Insel |
+| `js/02-entities.js` | KI-Zustand, Objekte, Partikel und Roboter |
+| `js/03-ai.js` | Kollisionen, A*-Navigation und autonome KI-Logik |
+| `js/04-multiplayer.js` | Spielerdrohnen, HUD-Hilfen und PeerJS |
+| `js/05-controls.js` | Aktionen, Kamera, Tastatur und Maus |
+| `js/06-app.js` | Overlays, Simulation und Render-Schleife |
+
+Die JavaScript-Dateien werden in definierter Reihenfolge ausgeführt. Der Loader startet ihre Downloads parallel, damit die gemeinsame Laufzeitumgebung erhalten bleibt und die Dateien nicht unnötig nacheinander geladen werden müssen.
 
 ## Starten
 
-Das Projekt benötigt keinen Build-Schritt und keine Installation von npm-Paketen.
+Es ist kein npm-Build und keine Paketinstallation nötig.
 
 1. Repository herunterladen oder klonen.
-2. Die Datei `index.html` in einem aktuellen Browser öffnen.
+2. `index.html` in einem aktuellen Browser öffnen.
 
-Für zuverlässigere Browser-Funktionen und den Multiplayer empfiehlt sich, das Projekt über einen lokalen Webserver oder eine Website aufzurufen.
-
-### Lokal über einen Webserver
-
-Mit Python kannst du im Projektordner beispielsweise folgenden Befehl ausführen:
+Für lokale Tests empfiehlt sich ein kleiner Webserver:
 
 ```bash
 python3 -m http.server 8000
 ```
 
-Danach im Browser öffnen:
-
-```text
-http://localhost:8000
-```
+Anschließend im Browser öffnen: `http://localhost:8000`
 
 ## Steuerung
 
@@ -85,26 +101,21 @@ http://localhost:8000
 | Ausgewähltes Objekt platzieren | Linksklick auf die Insel |
 | HUD ein-/ausblenden | H |
 
-Die Kamera kann außerdem zwischen freier Ansicht und KI-Verfolgung umgeschaltet werden. Die Ausrüstung und die platzierbaren Objekte lassen sich über die beiden Bedienfelder auswählen.
+## Technologien
 
-## Verwendete Technologien
+- HTML5 und CSS
+- JavaScript
+- Three.js r128
+- PeerJS 1.5.4 / WebRTC
 
-| Technologie | Verwendung |
-| --- | --- |
-| HTML5 | Grundstruktur der Anwendung |
-| CSS | Benutzeroberfläche und Layout |
-| JavaScript | Spiel- und KI-Logik |
-| Three.js r128 | 3D-Grafik und Animationen |
-| PeerJS 1.5.4 | Peer-to-Peer-Multiplayer über WebRTC |
-
-Three.js und PeerJS werden direkt über externe CDNs geladen. Deshalb ist beim Start eine Internetverbindung erforderlich.
+Three.js und PeerJS werden über externe CDNs geladen. Zum Starten ist deshalb eine Internetverbindung erforderlich.
 
 ## Hinweise
 
 - Der Browser muss WebGL unterstützen.
-- Für den Multiplayer werden eine Internetverbindung und eine funktionierende WebRTC-Verbindung benötigt.
+- Für Multiplayer werden eine Internetverbindung und eine funktionierende WebRTC-Verbindung benötigt.
 - Firewalls oder Netzwerkeinstellungen können Peer-to-Peer-Verbindungen verhindern.
-- Der Multiplayer wird über eine Host-ID organisiert. Der Host verwaltet den gemeinsamen Spielzustand.
+- Die aufgeteilten Dateien verbessern Struktur und Wiederverwendbarkeit des Browser-Caches. Das Aufteilen allein garantiert keine kürzere Erstladezeit; dafür sind auch Dateigröße, Netzwerk und CDN-Ladezeiten entscheidend.
 
 ## Lizenz
 
