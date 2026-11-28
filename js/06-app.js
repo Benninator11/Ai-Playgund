@@ -168,8 +168,9 @@ function updateAIStats() {
   const level = Math.floor(ai.xp / 25) + 1;
   const names = { balanced: 'Ausgeglichen', explorer: 'Entdecker', collector: 'Sammler' };
   const state = ai.paused ? 'Pausiert' : ai.moving ? 'Unterwegs' : 'Beobachtet';
+  const zones = net.mode === 'client' ? ai.zoneCount : ai.visitedZones.size;
   const value = 'Level ' + level + ' · ' + ai.xp + ' XP · ' + ai.coins + ' Münzen\n' +
-    (names[ai.mode] || names.balanced) + ' · ' + state + ' · ' + ai.visitedZones.size + ' Gebiete';
+    (names[ai.mode] || names.balanced) + ' · ' + state + ' · ' + zones + ' Gebiete';
   if (ui.aiStats.textContent !== value) ui.aiStats.textContent = value;
 }
 
