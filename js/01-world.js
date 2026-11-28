@@ -127,7 +127,8 @@ function createInstanceBatch(geometry, material, capacity, castsShadows) {
   batch.count = 0;
   batch.castShadow = !!castsShadows;
   batch.receiveShadow = !!castsShadows;
-  batch.frustumCulled = true;
+  /* Three.js r128 hat noch nicht alle späteren InstancedMesh-Bounds-Hilfen. */
+  batch.frustumCulled = false;
   scene.add(batch);
   return batch;
 }
@@ -142,7 +143,10 @@ function addInstance(batch, x, y, z, sx, sy, sz, rotationY) {
 }
 function finishInstanceBatch(batch) {
   batch.instanceMatrix.needsUpdate = true;
-  batch.computeBoundingSphere();
+  /* Neuere Three.js-Versionen können die Instanz-Bounds selbst berechnen.
+     r128 besitzt diese Methode je nach Build noch nicht; dann bleibt Culling
+     für diese kleinen Batches deaktiviert, damit nichts verschwindet. */
+  if (typeof batch.computeBoundingSphere === 'function') batch.computeBoundingSphere();
 }
 
 const grassBatches = [
