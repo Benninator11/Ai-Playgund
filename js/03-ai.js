@@ -330,6 +330,7 @@ function rememberCurrentZone() {
   if (!previous.visits) {
     recordMissionProgress('explore', 1);
     recordIslandEventProgress('explore', 1);
+    recordLongPlayProgress('regions', 1);
   }
   if (ai.visitedZones.size > 180) {
     const oldest = Array.from(ai.visitedZones.entries()).sort((a, b) => a[1].lastSeen - b[1].lastSeen)[0];
@@ -496,7 +497,9 @@ const ISLAND_EVENTS = [
   { id: 'treasureRush', title: 'Schatzjagd', description: 'Sammle 5 Items auf der Insel', objective: 'collect', target: 5, duration: 48, rewardXP: 38, rewardCoins: 10, spawnPool: ['coin','goldChest','mysteryBox','coin'] },
   { id: 'energyWave', title: 'Energiewelle', description: 'Sammle 3 Energie-Items', objective: 'energy', target: 3, duration: 48, rewardXP: 42, rewardCoins: 6, spawnPool: ['energy','batteryPack','energyFlower','turboBattery'] },
   { id: 'explorerTrail', title: 'Sternenpfad', description: 'Erkunde 3 neue Inselgebiete', objective: 'explore', target: 3, duration: 52, rewardXP: 50, rewardCoins: 7, spawnPool: ['star','radarPulse','doubleXP'] },
-  { id: 'signalHunt', title: 'Signaljagd', description: 'Analysiere 2 Signal-Beacons', objective: 'beacon', target: 2, duration: 52, rewardXP: 48, rewardCoins: 8, spawnPool: ['beacon','beacon','radarPulse'] }
+  { id: 'signalHunt', title: 'Signaljagd', description: 'Analysiere 2 Signal-Beacons', objective: 'beacon', target: 2, duration: 52, rewardXP: 48, rewardCoins: 8, spawnPool: ['beacon','beacon','radarPulse'] },
+  { id: 'friendshipTrail', title: 'Freundschaftsband', description: 'Erlebe 2 Gespräche zwischen KI-Bewohnern', objective: 'social', target: 2, duration: 56, rewardXP: 55, rewardCoins: 9, spawnPool: ['heartCrystal','luckCharm','star'] },
+  { id: 'lostSignal', title: 'Verlorenes Signal', description: 'Entdecke 3 neue Inselgebiete', objective: 'explore', target: 3, duration: 54, rewardXP: 46, rewardCoins: 8, spawnPool: ['beacon','radarPulse','timeCrystal'] }
 ];
 const islandEventState = {
   index: -1, active: false, remaining: 0, nextIn: 14, progress: 0,
@@ -567,7 +570,9 @@ function setRemoteIslandEvent(data) {
 }
 
 function startIslandEvent() {
-  islandEventState.index = (islandEventState.index + 1) % ISLAND_EVENTS.length;
+  const choices = ISLAND_EVENTS.map((event, index) => index)
+    .filter(index => index !== islandEventState.index);
+  islandEventState.index = choices[Math.floor(Math.random() * choices.length)];
   const event = ISLAND_EVENTS[islandEventState.index];
   islandEventState.active = true;
   islandEventState.remaining = event.duration;
@@ -590,6 +595,7 @@ function recordIslandEventProgress(objective, amount) {
   islandEventState.active = false;
   islandEventState.success = true;
   islandEventState.completed++;
+  recordLongPlayProgress('events', 1);
   islandEventState.feedback = 'Geschafft! +' + event.rewardXP + ' XP und +' + event.rewardCoins + ' Münzen.';
   islandEventState.feedbackTimer = 8;
   islandEventState.nextIn = 22;
@@ -629,7 +635,10 @@ function recordItemCollected(type) {
   const missionEvent = 'collect';
   recordMissionProgress(missionEvent, 1);
   recordIslandEventProgress('collect', 1);
-  if (NEW_ITEM_TYPES.includes(type)) recordIslandEventProgress('rare', 1);
+  if (NEW_ITEM_TYPES.includes(type)) {
+    recordIslandEventProgress('rare', 1);
+    recordLongPlayProgress('rareFinds', 1);
+  }
   if (['energy', 'batteryPack', 'repairDrone', 'turboBattery', 'sunShard', 'energyFlower'].includes(type)) {
     recordIslandEventProgress('energy', 1);
   }
