@@ -29,7 +29,10 @@ Die 3D-Darstellung basiert auf [Three.js](https://threejs.org/). Der Multiplayer
 - A*-Wegfindung mit Kollisionsprüfung und geglätteten Wegen
 - Ortsgedächtnis: merkt sich besuchte Bereiche und sucht bewusst nach unbekannten Zonen
 - Bewertet Ziele nach Entfernung, Interesse, Wiederholung und gewähltem KI-Modus
-- Drei Verhaltensprofile: Ausgeglichen, Entdecker und Sammler
+- Vier Verhaltensprofile: Ausgeglichen, Entdecker, Sammler und Neugierig
+- Lernende Interessen: Die KI passt ihre Objekt-Bewertung an frühere Interaktionen an
+- Energieverwaltung mit Aufladen an Kristallen, Lagerfeuern oder durch Pausen
+- Alternative Ausweichrouten, wenn Wege blockiert sind
 - Pause/Fortsetzen und XP-/Level-Fortschritt
 - Umgeht Hindernisse und sucht bei Bedarf neue Wege
 - Interagiert mit Münzen, Sprungpads, Lagerfeuern und Kisten
@@ -38,7 +41,7 @@ Die 3D-Darstellung basiert auf [Three.js](https://threejs.org/). Der Multiplayer
 - **Jetpack:** Die KI kann schweben
 - **Speed-Boots:** Erhöhen die Bewegungsgeschwindigkeit
 - **Zauberhut:** Kosmetische Ausrüstung
-- Platzierbare Sprungpads, Lagerfeuer, Holzkisten, Goldmünzen und Signal-Beacons
+- Platzierbare Sprungpads, Lagerfeuer, Holzkisten, Goldmünzen, Signal-Beacons und Energie-Kristalle
 - Signal-Beacons geben der KI Erfahrungspunkte und werden als langfristige Ziele gespeichert
 - KI zurücksetzen und platzierte Objekte entfernen
 
@@ -46,10 +49,14 @@ Die 3D-Darstellung basiert auf [Three.js](https://threejs.org/). Der Multiplayer
 - Freie Kamera und KI-Verfolgungsmodus
 - Minikarte mit KI-Position, Zielen, Landmarken und aktuellem Weg
 - Dynamischer Tag-/Nachtzyklus
-- Leuchtturm und leuchtender Kristallgarten als neue Orientierungspunkte
+- Leuchtturm, Kristallgarten, Vulkanplateau und Sternwarte als neue Orientierungspunkte
+- Inselradius auf 90 Einheiten erweitert
 - Tastatur- und Maussteuerung
 - Räume erstellen und per Host-ID beitreten
 - Spieler-Drohnen und Synchronisierung der gemeinsamen Spielwelt
+- Raum-Chat mit Systemmeldungen
+- Ping-/Verbindungsanzeige und Spielerzahl
+- Verbindungs-Handshake, Heartbeats und bis zu drei automatische Wiederverbindungsversuche
 - Bis zu 7 beitretende Clients pro Host
 
 ## Projektstruktur
