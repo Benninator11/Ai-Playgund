@@ -354,3 +354,47 @@ body.nohud #aiHealthHud { display: none; }
     width: 220px;
   }
 }
+
+
+/* Gameplay systems: compact item collection and live expedition board. */
+.item-drawer {
+  margin-top: 7px;
+  padding: 7px;
+  border: 1px solid rgba(255,255,255,.16);
+  border-radius: 10px;
+  background: rgba(0,0,0,.18);
+}
+.item-drawer summary {
+  cursor: pointer;
+  color: #bceaff;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 3px 1px;
+  user-select: none;
+}
+.item-drawer[open] summary { margin-bottom: 7px; }
+.world-item-count {
+  margin-top: 7px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgba(62,190,154,.13);
+  color: #a9f3d9;
+  font-size: 11px;
+  font-weight: 700;
+}
+.mission-card {
+  margin-top: 8px;
+  padding: 9px;
+  border: 1px solid rgba(127,212,255,.2);
+  border-radius: 10px;
+  background: linear-gradient(135deg, rgba(33,79,111,.45), rgba(15,35,55,.54));
+  color: #eaf7ff;
+  font-size: 11px;
+  line-height: 1.45;
+}
+.mission-heading { display: flex; justify-content: space-between; gap: 6px; align-items: center; margin-bottom: 4px; }
+.mission-heading strong { color: #aee8ff; font-size: 12px; }
+.mission-heading span { color: #a9c5d9; font-size: 10px; white-space: nowrap; }
+.mission-track { height: 6px; margin-top: 7px; border-radius: 99px; overflow: hidden; background: rgba(255,255,255,.14); }
+.mission-track > div { height: 100%; width: 0; border-radius: inherit; background: linear-gradient(90deg, #53d7b4, #83d6ff); transition: width .25s ease; }
+#missionProgress { margin-top: 4px; text-align: right; color: #bcd5e5; font-variant-numeric: tabular-nums; }
