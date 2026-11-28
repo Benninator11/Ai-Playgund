@@ -127,3 +127,154 @@ body.nohud #miniMap { display: none; }
   #netPanel, #gamePanel { max-height: 72vh; }
   .chat-log { height: 88px; }
 }
+
+
+/* Touch UI – separate navigation and camera pads for phones and tablets */
+.mobile-toolbar { display: none; }
+#touchControls { display: none; }
+.touch-stick, .touch-vertical button { touch-action: none; -webkit-user-select: none; user-select: none; }
+@media (pointer: coarse), (max-width: 760px) {
+  html, body { overscroll-behavior: none; }
+  .mobile-toolbar {
+    position: fixed;
+    z-index: 5;
+    top: max(8px, env(safe-area-inset-top));
+    left: 10px;
+    right: 10px;
+    display: flex;
+    gap: 8px;
+    pointer-events: none;
+  }
+  .mobile-toolbar button {
+    flex: 1;
+    min-height: 44px;
+    border-radius: 13px;
+    background: rgba(15, 32, 52, .82);
+    border-color: rgba(255,255,255,.25);
+    box-shadow: 0 5px 18px rgba(0,0,0,.2);
+    font-size: 13px;
+    pointer-events: auto;
+    touch-action: manipulation;
+  }
+  #netPanel, #gamePanel {
+    display: none;
+    top: calc(max(8px, env(safe-area-inset-top)) + 54px);
+    left: 10px;
+    right: 10px;
+    width: auto;
+    max-height: 64vh;
+    max-height: min(64dvh, 620px);
+    padding: 12px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+  body.mobile-net-open #netPanel,
+  body.mobile-game-open #gamePanel { display: block; }
+  #netPanel h2, #gamePanel h2 { font-size: 11px; }
+  #netPanel button, #gamePanel button, #netPanel input, #gamePanel select {
+    min-height: 42px;
+    font-size: 14px;
+  }
+  #netPanel .chat-form button { min-width: 70px; }
+  #help { display: none; }
+  #touchControls {
+    display: block;
+    position: fixed;
+    z-index: 4;
+    inset: 0;
+    pointer-events: none;
+  }
+  .touch-stick {
+    --stick-size: clamp(108px, 29vw, 136px);
+    position: absolute;
+    bottom: calc(18px + env(safe-area-inset-bottom));
+    width: var(--stick-size);
+    height: var(--stick-size);
+    border: 1px solid rgba(255,255,255,.35);
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(28,57,79,.44), rgba(11,28,47,.68));
+    box-shadow: 0 7px 22px rgba(0,0,0,.28), inset 0 0 0 7px rgba(255,255,255,.035);
+    pointer-events: auto;
+    touch-action: none;
+  }
+  .move-stick { left: 16px; }
+  .look-stick { right: 16px; }
+  .touch-knob {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 43%;
+    height: 43%;
+    border: 1px solid rgba(255,255,255,.62);
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, rgba(120,214,255,.86), rgba(39,112,171,.72));
+    box-shadow: 0 3px 12px rgba(0,0,0,.32);
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+  }
+  .touch-pad-label {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 14%;
+    color: rgba(255,255,255,.72);
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: .12em;
+    text-align: center;
+    pointer-events: none;
+  }
+  .touch-vertical {
+    position: absolute;
+    right: calc(clamp(108px, 29vw, 136px) + 28px);
+    bottom: calc(38px + env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    pointer-events: auto;
+  }
+  .touch-vertical button {
+    width: 44px;
+    height: 48px;
+    border-radius: 13px;
+    background: rgba(15,32,52,.76);
+    font-size: 18px;
+    touch-action: none;
+  }
+  .touch-hint {
+    position: absolute;
+    left: 50%;
+    bottom: calc(162px + env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    padding: 6px 10px;
+    border-radius: 12px;
+    background: rgba(12,28,46,.52);
+    color: rgba(255,255,255,.88);
+    font-size: 10px;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  #miniMap {
+    width: 82px;
+    height: 82px;
+    right: 12px;
+    bottom: calc(164px + env(safe-area-inset-bottom));
+  }
+  #hudToggle {
+    left: 50%;
+    bottom: calc(7px + env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    min-height: 40px;
+    min-width: 58px;
+    touch-action: manipulation;
+  }
+  body.nohud #mobileToolbar { display: none; }
+}
+@media (pointer: coarse) and (orientation: landscape) {
+  .touch-stick { --stick-size: clamp(96px, 20vh, 118px); bottom: calc(10px + env(safe-area-inset-bottom)); }
+  .touch-vertical { bottom: calc(24px + env(safe-area-inset-bottom)); }
+  .touch-hint { bottom: calc(134px + env(safe-area-inset-bottom)); }
+  #miniMap { width: 70px; height: 70px; bottom: calc(140px + env(safe-area-inset-bottom)); }
+  #netPanel, #gamePanel { max-height: 72vh; max-height: min(72dvh, 620px); }
+}
