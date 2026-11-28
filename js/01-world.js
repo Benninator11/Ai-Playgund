@@ -381,6 +381,7 @@ const observatory = new THREE.Group();
   const ring = mesh(new THREE.TorusGeometry(4.25, 0.22, 8, 32), mat(0x8beaff, 0x42c8ee), x, 6.25, z);
   ring.rotation.x = Math.PI / 2;
   for (let i = 0; i < 4; i++) {
+    if (i === 0) continue; // Eingang auf der +X-Seite freihalten
     const a = i * Math.PI / 2;
     mesh(cylG(0.35, 0.45, 3.8, 8), mat(0x9caab5),
       x + Math.cos(a) * 4.7, 1.9, z + Math.sin(a) * 4.7);
@@ -524,13 +525,13 @@ const AI_BUILDINGS = [
     exitText: 'Zeit, den Leuchtturm wieder zu verlassen.'
   },
   {
-    id: 'observatory', name: 'Sternwarte', insideX: -61.7, insideZ: -50,
+    id: 'observatory', name: 'Sternwarte', insideX: -60.5, insideZ: -50,
     exitX: -55.4, exitZ: -50, visitSeconds: 6.5,
     enterText: 'Willkommen in der Sternwarte! Der Planetentisch ist faszinierend.',
     exitText: 'Ich habe die Sternwarte erkundet. Weiter geht es!'
   },
   {
-    id: 'ruinArchive', name: 'Ruinenarchiv', insideX: -18.4, insideZ: -14,
+    id: 'ruinArchive', name: 'Ruinenarchiv', insideX: -20.2, insideZ: -12.2,
     exitX: -10.5, exitZ: -14, visitSeconds: 6,
     enterText: 'Ich habe das Ruinenarchiv gefunden! Überall liegen alte Aufzeichnungen.',
     exitText: 'Das Archiv ist spannend. Ich erkunde draußen weiter.'
