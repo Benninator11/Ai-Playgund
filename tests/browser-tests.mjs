@@ -42,14 +42,15 @@ try {
     const startup = await page.evaluate(() => ({
       canvas: !!document.querySelector('canvas'),
       sceneObjects: scene.children.length,
-      instanceMeshes: scene.children.filter(object => object.isInstancedMesh).length,
+      instanceMeshes: scene.children.filter(object => object.isInstancedMesh === true || object.type === 'InstancedMesh').length,
+      instanceTypes: scene.children.filter(object => object.type === 'InstancedMesh' || object.isInstancedMesh === true).map(object => object.type),
       drawCalls: renderer.info.render.calls,
       aiStats: document.getElementById('aiStats')?.textContent || '',
       fatal: document.getElementById('fatal')?.textContent || ''
     }));
     assert.ok(startup.canvas, '3D-Canvas fehlt');
     assert.ok(startup.sceneObjects > 20, 'Szene ist nicht vollständig aufgebaut');
-    assert.ok(startup.instanceMeshes >= 10, 'Instanced nature batches fehlen');
+    assert.ok(startup.instanceMeshes >= 10, 'Instanced nature batches fehlen: ' + JSON.stringify({ count: startup.instanceMeshes, types: startup.instanceTypes, sceneObjects: startup.sceneObjects }));
     assert.ok(startup.drawCalls < 300, 'Zu viele Draw Calls nach Instancing: ' + startup.drawCalls);
     assert.ok(startup.aiStats.includes('Level'), 'KI-Status wird nicht angezeigt');
     assert.equal(startup.fatal, '', 'Spiel meldet einen Startfehler');
