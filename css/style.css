@@ -91,3 +91,39 @@ body.nohud #miniMap { display: none; }
 @media (max-width: 700px) {
   #miniMap { width: 112px; height: 112px; right: 7px; bottom: 7px; }
 }
+
+
+/* Multiplayer v2 – room quality and chat */
+.net-quality {
+  margin-top: 6px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  background: rgba(0,0,0,.24);
+  color: #bce8ff;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.chat-log {
+  height: 128px;
+  max-height: 22vh;
+  min-height: 82px;
+  overflow-y: auto;
+  padding: 7px;
+  border: 1px solid rgba(255,255,255,.13);
+  border-radius: 9px;
+  background: rgba(0,0,0,.22);
+  font-size: 11px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.chat-line { margin: 0 0 5px; color: #e7f2ff; }
+.chat-line strong { color: #8fe4ff; }
+.chat-line.system { color: #b7d0de; font-style: italic; }
+.chat-time { color: rgba(230,245,255,.48); font-size: 9px; margin-right: 4px; }
+.chat-form { display: flex; gap: 5px; margin-top: 6px; }
+.chat-form input { min-width: 0; flex: 1; }
+.chat-form button { flex: none; }
+@media (max-width: 700px) {
+  #netPanel, #gamePanel { max-height: 72vh; }
+  .chat-log { height: 88px; }
+}
