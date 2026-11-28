@@ -24,7 +24,7 @@ function walkable(x, z, ignoreId) {
   }
   return true;
 }
-const GRID_HALF = 58;
+const GRID_HALF = 88;
 const GRID_N = GRID_HALF * 2 + 1;
 const staticGrid = new Uint8Array(GRID_N * GRID_N);
 for (let gz = 0; gz < GRID_N; gz++) {
@@ -208,7 +208,7 @@ function explorationScore(x, z) {
   const visits = history ? history.visits : 0;
   const ageBonus = history ? Math.min(7, (ai.simTime - history.lastSeen) * 0.08) : 9;
   const distance = dist2d(x, z, ai.x, ai.z);
-  const landmarkBonus = dist2d(x, z, 42, 20) < 8 || dist2d(x, z, -38, 33) < 9 ? 2.2 : 0;
+  const landmarkBonus = dist2d(x, z, 42, 20) < 8 || dist2d(x, z, -38, 33) < 9 || dist2d(x, z, 24, 68) < 12 || dist2d(x, z, -61, -50) < 11 ? 2.8 : 0;
   return ageBonus + landmarkBonus - visits * 3 - Math.abs(distance - 22) * 0.08 + Math.random() * 1.4;
 }
 
@@ -243,13 +243,15 @@ const SEEK_TEXT = {
   jumppad: 'Ein Sprungpad! Das probiere ich aus.',
   campfire: 'Ein Lagerfeuer! Da gehe ich hin.',
   crate: 'Was ist das für eine Kiste?',
-  beacon: 'Ein Signal! Ich untersuche es genauer.'
+  beacon: 'Ein Signal! Ich untersuche es genauer.',
+  energy: 'Ein Energiekristall! Den kann ich gebrauchen.'
 };
 
 const ITEM_UTILITY = {
   balanced: { coin: 1.6, jumppad: 1.2, campfire: 1.35, crate: 0.85, beacon: 1.75 },
   explorer: { coin: 1.0, jumppad: 1.45, campfire: 1.0, crate: 0.8, beacon: 2.8 },
-  collector: { coin: 3.2, jumppad: 0.8, campfire: 1.1, crate: 0.55, beacon: 1.0 }
+  collector: { coin: 3.2, jumppad: 0.8, campfire: 1.1, crate: 0.55, beacon: 1.0, energy: 1.35 },
+  curious: { coin: 1.2, jumppad: 1.6, campfire: 1.1, crate: 1.2, beacon: 2.4, energy: 1.8 }
 };
 
 function scanForItems() {
@@ -258,12 +260,14 @@ function scanForItems() {
   for (const it of items.values()) {
     if ((ai.cooldowns.get(it.id) || 0) > ai.simTime) continue;
     const distance = dist2d(ai.x, ai.z, it.x, it.z);
-    const range = it.type === 'beacon' ? DETECT_R + 12 : DETECT_R;
+    const range = it.type === 'beacon' || it.type === 'energy' ? DETECT_R + 14 : DETECT_R;
     if (distance > range) continue;
     const memory = ai.memory.get(it.id) || { visits: 0, lastVisit: 0 };
     const age = Math.min(4, (ai.simTime - memory.lastVisit) * 0.04);
+    const learnedInterest = ai.preferences[it.type] || 0;
+    const energyNeed = ai.energy < 55 && (it.type === 'energy' || it.type === 'campfire') ? (55 - ai.energy) * 0.075 : 0;
     const utility = (weights[it.type] || 1) * 18 / (distance + 4)
-      + age - memory.visits * 1.8 - distance * 0.012;
+      + age + learnedInterest + energyNeed - memory.visits * 1.8 - distance * 0.012;
     candidates.push({ item: it, utility: utility });
   }
   candidates.sort((a, b) => b.utility - a.utility);
@@ -281,9 +285,14 @@ function scanForItems() {
   return false;
 }
 
+function rewardPreference(type, amount) {
+  ai.preferences[type] = clamp((ai.preferences[type] || 0) + amount, -3, 5);
+}
+
 function collectCoin(item) {
   ai.coins++;
   ai.xp += 5;
+  rewardPreference('coin', 0.35);
   ai.memory.set(item.id, { visits: 1, lastVisit: ai.simTime });
   for (let i = 0; i < 16; i++) spawnParticle(item.x, ai.y + 1, item.z, 0xffd23f, 1 + Math.random() * 2, 0.8);
   removeItem(item.id);
@@ -309,9 +318,19 @@ function tryInteract(item) {
     item.shake = 0.6;
     return true;
   }
+  if (item.type === 'energy' && d < 1.35) {
+    ai.energy = Math.min(100, ai.energy + 34);
+    ai.xp += 6;
+    rewardPreference('energy', 0.45);
+    for (let i = 0; i < 14; i++) spawnParticle(item.x, 1.2, item.z, 0x72ffc4, 1 + Math.random() * 1.8, 0.8);
+    removeItem(item.id);
+    startIdle(0.8, 'Energie aufgeladen! +6 XP.');
+    return true;
+  }
   if (item.type === 'beacon' && targeted && d < 2.2) {
     ai.cooldowns.set(item.id, ai.simTime + 42);
     ai.xp += 10;
+    rewardPreference('beacon', 0.5);
     const memory = ai.memory.get(item.id) || { visits: 0, lastVisit: 0 };
     ai.memory.set(item.id, { visits: memory.visits + 1, lastVisit: ai.simTime });
     startIdle(2.4, 'Signal analysiert! +10 XP.');
@@ -322,6 +341,7 @@ function tryInteract(item) {
   }
   if (item.type === 'campfire' && targeted && d < 2) {
     ai.cooldowns.set(item.id, ai.simTime + 30);
+    rewardPreference('campfire', 0.3);
     ai.rotY = Math.atan2(item.x - ai.x, item.z - ai.z);
     startIdle(3, 'Wärme mich am Feuer...');
     ai.state = 'warm';
@@ -358,8 +378,31 @@ function walkAroundCrate(crate) {
   startExplore();
 }
 
+function recoverFromStuck() {
+  const candidates = [];
+  for (let i = 0; i < 28; i++) {
+    const angle = i * (Math.PI * 2 / 28) + Math.random() * 0.12;
+    const radius = 4 + Math.random() * 5;
+    const x = ai.x + Math.cos(angle) * radius;
+    const z = ai.z + Math.sin(angle) * radius;
+    if (!walkable(x, z, null)) continue;
+    candidates.push({ x: x, z: z, score: explorationScore(x, z) - dist2d(x, z, ai.x, ai.z) * 0.04 });
+  }
+  candidates.sort((a, b) => b.score - a.score);
+  for (const candidate of candidates) {
+    if (!setPath(candidate.x, candidate.z, null)) continue;
+    ai.state = 'detour';
+    ai.targetId = null;
+    ai.decisions++;
+    think('Der Weg ist blockiert. Ich plane eine Ausweichroute.');
+    return true;
+  }
+  return false;
+}
+
 function followPath(dt) {
-  const speed = 4.1 * (ai.equipment === 'boots' ? 2 : 1);
+  const fatigue = ai.energy < 25 ? 0.68 : ai.energy < 45 ? 0.84 : 1;
+  const speed = 4.25 * fatigue * (ai.equipment === 'boots' ? 2 : 1);
   let remaining = speed * dt;
   ai.moving = true;
   while (remaining > 0 && ai.pathIndex < ai.path.length) {
@@ -380,14 +423,15 @@ function followPath(dt) {
     ai.rotY += diff * Math.min(1, dt * 12);
     ai.x = nx;
     ai.z = nz;
+    ai.energy = Math.max(0, ai.energy - step * 0.32);
     rememberCurrentZone();
     remaining -= step;
   }
   ai.stuckTimer += dt;
   if (ai.stuckTimer > 2.5) {
     if (dist2d(ai.x, ai.z, ai.stuckX, ai.stuckZ) < 0.5) {
-      if (ai.targetId !== null) ai.cooldowns.set(ai.targetId, ai.simTime + 15);
-      startIdle(0.6, 'Hier komme ich nicht weiter...');
+      if (ai.targetId !== null) ai.cooldowns.set(ai.targetId, ai.simTime + 18);
+      if (!recoverFromStuck()) startIdle(0.6, 'Ich finde gerade keinen freien Weg.');
       return;
     }
     ai.stuckTimer = 0;
@@ -402,6 +446,15 @@ function updateAI(dt) {
     ai.moving = false;
     ai.y = groundHeight(ai.x, ai.z) + ai.air + ai.hover;
     return;
+  }
+  if (ai.energy <= 8 && !['jump', 'warm', 'rest'].includes(ai.state)) {
+    ai.path = [];
+    ai.goal = null;
+    ai.targetId = null;
+    ai.state = 'rest';
+    ai.timer = 7;
+    ai.moving = false;
+    think('Akku fast leer. Ich lade kurz auf.');
   }
 
   if (ai.state === 'jump') {
@@ -428,7 +481,15 @@ function updateAI(dt) {
   } else if (ai.state === 'warm') {
     ai.timer -= dt;
     if (!items.has(ai.targetId)) startIdle(0.8, 'Nanu, wo ist das Feuer hin?');
-    else if (ai.timer <= 0) startIdle(0.8, 'Schön warm! Weiter geht\'s.');
+    else if (ai.timer <= 0) {
+      ai.energy = Math.min(100, ai.energy + 38);
+      ai.xp += 3;
+      startIdle(0.8, 'Akku am Lagerfeuer geladen! +3 XP.');
+    }
+  } else if (ai.state === 'rest') {
+    ai.timer -= dt;
+    ai.energy = Math.min(100, ai.energy + dt * 13);
+    if (ai.energy >= 65 || ai.timer <= 0) startIdle(0.5, 'Energie wieder im grünen Bereich.');
   } else if (ai.state === 'inspect') {
     ai.timer -= dt;
     if (ai.timer <= 0) startIdle(0.6, 'Das Signal ist gespeichert. Weiter erkunden!');
@@ -472,7 +533,8 @@ function setAIMode(mode) {
   ai.cooldowns.clear();
   ai.path = [];
   ai.goal = null;
-  const message = mode === 'explorer' ? 'Ich suche neue Orte und Geheimnisse!' : mode === 'collector' ? 'Ich halte Ausschau nach Münzen!' : 'Ich entscheide ganz ausgewogen.';
+  const messages = { explorer: 'Ich suche neue Orte und Geheimnisse!', collector: 'Ich halte Ausschau nach Münzen!', curious: 'Ich möchte alles untersuchen und ausprobieren!', balanced: 'Ich entscheide ganz ausgewogen.' };
+  const message = messages[mode] || messages.balanced;
   think(message);
   if (!ai.paused) startIdle(0.4, message);
   updateAIControls();
@@ -502,6 +564,9 @@ function resetAI() {
   ai.rotY = 0;
   ai.y = ai.hover;
   ai.cooldowns.clear();
+  ai.energy = 100;
+  ai.preferences = { coin: 0, beacon: 0, campfire: 0, energy: 0, jumppad: 0, crate: 0 };
+  ai.visitedZones.clear();
   startIdle(1.5, 'Zurück in der Inselmitte!');
 }
 
