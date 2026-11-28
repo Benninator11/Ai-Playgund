@@ -24,7 +24,7 @@ function walkable(x, z, ignoreId) {
   }
   return true;
 }
-const GRID_HALF = 38;
+const GRID_HALF = 58;
 const GRID_N = GRID_HALF * 2 + 1;
 const staticGrid = new Uint8Array(GRID_N * GRID_N);
 for (let gz = 0; gz < GRID_N; gz++) {
@@ -187,64 +187,104 @@ function startIdle(duration, text) {
   ai.moving = false;
   if (text) think(text);
 }
-function startExplore() {
-  for (let tries = 0; tries < 25; tries++) {
-    let x, z, text = 'Erkunde die Insel...';
-    if (Math.random() < 0.15) {
-      x = POND.x + (ai.x < POND.x ? 11 : -11);
-      z = POND.z;
-      text = 'Ich spaziere über die Brücke!';
-    } else if (Math.random() < 0.12) {
-      x = RUIN.x + 1;
-      z = RUIN.z + 1.2;
-      text = 'Was verbirgt die alte Ruine?';
-    } else {
-      const a = Math.random() * Math.PI * 2;
-      const r = Math.sqrt(Math.random()) * (WALK_R - 2);
-      x = Math.cos(a) * r;
-      z = Math.sin(a) * r;
-    }
-    if (dist2d(x, z, ai.x, ai.z) < 6 || !walkable(x, z, null)) continue;
-    if (setPath(x, z, null)) {
-      ai.state = 'explore';
-      ai.targetId = null;
-      think(text);
-      return;
-    }
+function zoneKey(x, z) {
+  return Math.round(x / 10) + ':' + Math.round(z / 10);
+}
+
+function rememberCurrentZone() {
+  const key = zoneKey(ai.x, ai.z);
+  if (key === ai.lastZone) return;
+  ai.lastZone = key;
+  const previous = ai.visitedZones.get(key) || { visits: 0, lastSeen: 0 };
+  ai.visitedZones.set(key, { visits: previous.visits + 1, lastSeen: ai.simTime });
+  if (ai.visitedZones.size > 180) {
+    const oldest = Array.from(ai.visitedZones.entries()).sort((a, b) => a[1].lastSeen - b[1].lastSeen)[0];
+    if (oldest) ai.visitedZones.delete(oldest[0]);
   }
-  startIdle(1, 'Hmm, wohin nur?');
+}
+
+function explorationScore(x, z) {
+  const history = ai.visitedZones.get(zoneKey(x, z));
+  const visits = history ? history.visits : 0;
+  const ageBonus = history ? Math.min(7, (ai.simTime - history.lastSeen) * 0.08) : 9;
+  const distance = dist2d(x, z, ai.x, ai.z);
+  const landmarkBonus = dist2d(x, z, 42, 20) < 8 || dist2d(x, z, -38, 33) < 9 ? 2.2 : 0;
+  return ageBonus + landmarkBonus - visits * 3 - Math.abs(distance - 22) * 0.08 + Math.random() * 1.4;
+}
+
+function startExplore() {
+  const candidates = [];
+  for (let tries = 0; tries < 70; tries++) {
+    const angle = Math.random() * Math.PI * 2;
+    const radius = Math.sqrt(Math.random()) * (WALK_R - 3);
+    const x = Math.cos(angle) * radius;
+    const z = Math.sin(angle) * radius;
+    if (dist2d(x, z, ai.x, ai.z) < 9 || !walkable(x, z, null)) continue;
+    candidates.push({ x: x, z: z, score: explorationScore(x, z) });
+  }
+  candidates.sort((a, b) => b.score - a.score);
+  for (const candidate of candidates.slice(0, 12)) {
+    if (!setPath(candidate.x, candidate.z, null)) continue;
+    ai.state = 'explore';
+    ai.targetId = null;
+    think(dist2d(candidate.x, candidate.z, 42, 20) < 10
+      ? 'Der Leuchtturm sieht spannend aus!'
+      : dist2d(candidate.x, candidate.z, -38, 33) < 11
+        ? 'Dort glitzert etwas im Kristallgarten!'
+        : 'Ich suche einen Ort, den ich noch nicht kenne.');
+    ai.decisions++;
+    return;
+  }
+  startIdle(1, 'Ich suche einen anderen Weg.');
 }
 
 const SEEK_TEXT = {
   coin: 'Oh, eine Goldmünze!',
   jumppad: 'Ein Sprungpad! Das probiere ich aus.',
   campfire: 'Ein Lagerfeuer! Da gehe ich hin.',
-  crate: 'Was ist das für eine Kiste?'
+  crate: 'Was ist das für eine Kiste?',
+  beacon: 'Ein Signal! Ich untersuche es genauer.'
+};
+
+const ITEM_UTILITY = {
+  balanced: { coin: 1.6, jumppad: 1.2, campfire: 1.35, crate: 0.85, beacon: 1.75 },
+  explorer: { coin: 1.0, jumppad: 1.45, campfire: 1.0, crate: 0.8, beacon: 2.8 },
+  collector: { coin: 3.2, jumppad: 0.8, campfire: 1.1, crate: 0.55, beacon: 1.0 }
 };
 
 function scanForItems() {
+  const weights = ITEM_UTILITY[ai.mode] || ITEM_UTILITY.balanced;
   const candidates = [];
   for (const it of items.values()) {
     if ((ai.cooldowns.get(it.id) || 0) > ai.simTime) continue;
-    const d = dist2d(ai.x, ai.z, it.x, it.z);
-    if (d <= DETECT_R) candidates.push({ item: it, d: d });
+    const distance = dist2d(ai.x, ai.z, it.x, it.z);
+    const range = it.type === 'beacon' ? DETECT_R + 12 : DETECT_R;
+    if (distance > range) continue;
+    const memory = ai.memory.get(it.id) || { visits: 0, lastVisit: 0 };
+    const age = Math.min(4, (ai.simTime - memory.lastVisit) * 0.04);
+    const utility = (weights[it.type] || 1) * 18 / (distance + 4)
+      + age - memory.visits * 1.8 - distance * 0.012;
+    candidates.push({ item: it, utility: utility });
   }
-  candidates.sort((a, b) => a.d - b.d);
-  for (const c of candidates) {
-    const it = c.item;
+  candidates.sort((a, b) => b.utility - a.utility);
+  for (const candidate of candidates) {
+    const it = candidate.item;
     if (setPath(it.x, it.z, it.id)) {
       ai.state = 'seek';
       ai.targetId = it.id;
-      think(SEEK_TEXT[it.type]);
+      ai.decisions++;
+      think(SEEK_TEXT[it.type] || 'Das möchte ich mir ansehen.');
       return true;
     }
-    ai.cooldowns.set(it.id, ai.simTime + 10);
+    ai.cooldowns.set(it.id, ai.simTime + 14);
   }
   return false;
 }
 
 function collectCoin(item) {
   ai.coins++;
+  ai.xp += 5;
+  ai.memory.set(item.id, { visits: 1, lastVisit: ai.simTime });
   for (let i = 0; i < 16; i++) spawnParticle(item.x, ai.y + 1, item.z, 0xffd23f, 1 + Math.random() * 2, 0.8);
   removeItem(item.id);
   startIdle(1.2, 'Münze eingesammelt! Jetzt habe ich ' + ai.coins + '.');
@@ -262,10 +302,22 @@ function tryInteract(item) {
   if (!ready) return false;
   if (item.type === 'jumppad' && d < 1) {
     ai.cooldowns.set(item.id, ai.simTime + 20);
+    ai.xp += 2;
     startIdle(1, 'Nutze Sprungpad! Juhuuu!');
     ai.state = 'jump';
     ai.vy = 16;
     item.shake = 0.6;
+    return true;
+  }
+  if (item.type === 'beacon' && targeted && d < 2.2) {
+    ai.cooldowns.set(item.id, ai.simTime + 42);
+    ai.xp += 10;
+    const memory = ai.memory.get(item.id) || { visits: 0, lastVisit: 0 };
+    ai.memory.set(item.id, { visits: memory.visits + 1, lastVisit: ai.simTime });
+    startIdle(2.4, 'Signal analysiert! +10 XP.');
+    ai.state = 'inspect';
+    ai.targetId = item.id;
+    for (let i = 0; i < 18; i++) spawnParticle(item.x, 1.7, item.z, 0x63eaff, 1 + Math.random() * 2, 1);
     return true;
   }
   if (item.type === 'campfire' && targeted && d < 2) {
@@ -307,7 +359,7 @@ function walkAroundCrate(crate) {
 }
 
 function followPath(dt) {
-  const speed = 3.6 * (ai.equipment === 'boots' ? 2 : 1);
+  const speed = 4.1 * (ai.equipment === 'boots' ? 2 : 1);
   let remaining = speed * dt;
   ai.moving = true;
   while (remaining > 0 && ai.pathIndex < ai.path.length) {
@@ -328,6 +380,7 @@ function followPath(dt) {
     ai.rotY += diff * Math.min(1, dt * 12);
     ai.x = nx;
     ai.z = nz;
+    rememberCurrentZone();
     remaining -= step;
   }
   ai.stuckTimer += dt;
@@ -345,6 +398,11 @@ function followPath(dt) {
 
 function updateAI(dt) {
   ai.simTime += dt;
+  if (ai.paused) {
+    ai.moving = false;
+    ai.y = groundHeight(ai.x, ai.z) + ai.air + ai.hover;
+    return;
+  }
 
   if (ai.state === 'jump') {
     ai.moving = false;
@@ -371,6 +429,9 @@ function updateAI(dt) {
     ai.timer -= dt;
     if (!items.has(ai.targetId)) startIdle(0.8, 'Nanu, wo ist das Feuer hin?');
     else if (ai.timer <= 0) startIdle(0.8, 'Schön warm! Weiter geht\'s.');
+  } else if (ai.state === 'inspect') {
+    ai.timer -= dt;
+    if (ai.timer <= 0) startIdle(0.6, 'Das Signal ist gespeichert. Weiter erkunden!');
   } else if (ai.state === 'wonder') {
     ai.timer -= dt;
     if (ai.timer <= 0) walkAroundCrate(items.get(ai.targetId));
@@ -403,6 +464,25 @@ function bubbleThought() {
     return 'Fliege mit dem Jetpack!';
   }
   return ai.thought;
+}
+
+function setAIMode(mode) {
+  if (!AI_MODES.includes(mode) || ai.mode === mode) return;
+  ai.mode = mode;
+  ai.cooldowns.clear();
+  ai.path = [];
+  ai.goal = null;
+  const message = mode === 'explorer' ? 'Ich suche neue Orte und Geheimnisse!' : mode === 'collector' ? 'Ich halte Ausschau nach Münzen!' : 'Ich entscheide ganz ausgewogen.';
+  think(message);
+  if (!ai.paused) startIdle(0.4, message);
+  updateAIControls();
+}
+
+function setAIPaused(paused) {
+  ai.paused = !!paused;
+  ai.moving = false;
+  if (!ai.paused) startIdle(0.2, 'Weiter geht\'s!');
+  updateAIControls();
 }
 
 function setEquipment(value) {
