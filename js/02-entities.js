@@ -13,7 +13,7 @@ const ai = {
   equipment: 'none', coins: 0, thought: 'Erkunde die Insel...', moving: false,
   state: 'idle', timer: 1, path: [], pathIndex: 0, targetId: null, goal: null,
   cooldowns: new Map(), memory: new Map(), visitedZones: new Map(), lastZone: '',
-  mode: 'balanced', paused: false, xp: 0, decisions: 0, simTime: 0, scanTimer: 0, stuckTimer: 0, stuckX: 0, stuckZ: 0,
+  mode: 'balanced', paused: false, xp: 0, zoneCount: 0, decisions: 0, simTime: 0, scanTimer: 0, stuckTimer: 0, stuckX: 0, stuckZ: 0,
   noticeTimer: 0
 };
 
