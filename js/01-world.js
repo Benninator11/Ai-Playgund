@@ -5,20 +5,20 @@
 'use strict';
 
 /* ===================== Konstanten ===================== */
-const ISLAND_R = 60;
-const WALK_R = 56.5;
+const ISLAND_R = 90;
+const WALK_R = 86.5;
 const AI_R = 0.6;
 const POND = { x: 13, z: -4, r: 7 };
 const BRIDGE = { half: 9, deck: 1.1, height: 1.1 };
 const RUIN = { x: -18, z: -14 };
-const DETECT_R = 24;
+const DETECT_R = 30;
 const MAX_ITEMS = 120;
 const MAX_CLIENTS = 7;
 const NET_MS = 50;
-const ITEM_TYPES = ['jumppad', 'campfire', 'crate', 'coin', 'beacon'];
+const ITEM_TYPES = ['jumppad', 'campfire', 'crate', 'coin', 'beacon', 'energy'];
 const EQUIPMENT = ['none', 'jetpack', 'boots', 'hat'];
 const BLOCK_R = { crate: 0.8, campfire: 0.65 };
-const AI_MODES = ['balanced', 'explorer', 'collector'];
+const AI_MODES = ['balanced', 'explorer', 'collector', 'curious'];
 const COLORS = [0xff5c7a, 0x4cd7ff, 0xffd23f, 0x8cff66, 0xc58bff, 0xff9f43, 0x3dffd0, 0xff7be5];
 
 function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
@@ -42,11 +42,12 @@ function makeRng(seed) {
 const worldRng = makeRng(1337);
 
 /* ===================== Renderer, Szene, Licht ===================== */
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, window.matchMedia('(max-width: 700px)').matches ? 1.35 : 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.outputEncoding = THREE.sRGBEncoding;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.08;
+renderer.toneMappingExposure = 1.12;
+renderer.physicallyCorrectLights = true;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.body.insertBefore(renderer.domElement, document.body.firstChild);
@@ -116,7 +117,7 @@ placeSurfaces.push(grass);
 mesh(new THREE.CylinderGeometry(ISLAND_R + 0.4, ISLAND_R + 3.5, 1.2, 56), mat(0xe8d08a), 0, -1.45, 0);
 mesh(new THREE.CylinderGeometry(ISLAND_R + 3, ISLAND_R - 12, 8, 36), mat(0x8a6a4b), 0, -6, 0);
 
-for (let i = 0; i < 520; i++) {
+for (let i = 0; i < 900; i++) {
   const a = worldRng() * Math.PI * 2;
   const r = Math.sqrt(worldRng()) * (ISLAND_R - 1.5);
   const x = Math.cos(a) * r, z = Math.sin(a) * r;
@@ -129,7 +130,7 @@ for (let i = 0; i < 520; i++) {
 }
 
 /* Ozean mit sanften Wellen */
-const oceanGeometry = new THREE.PlaneGeometry(1000, 1000, 110, 110);
+const oceanGeometry = new THREE.PlaneGeometry(1500, 1500, 120, 120);
 oceanGeometry.rotateX(-Math.PI / 2);
 const ocean = new THREE.Mesh(oceanGeometry, new THREE.MeshStandardMaterial({
   color: 0x1f7fc4, roughness: 0.45, metalness: 0.15, flatShading: true
@@ -275,6 +276,52 @@ const crystalGrove = [];
   });
 })();
 
+/* Neue Randregionen: Vulkanplateau und Sternwarte */
+const volcanoBeacon = new THREE.Group();
+(function buildVolcano() {
+  const x = 24, z = 68;
+  const mountain = mesh(coneG(12, 16, 10), mat(0x514b4c), x, 7.5, z);
+  mountain.rotation.y = 0.2;
+  const upper = mesh(coneG(6.8, 5.5, 10), mat(0x82736e), x, 16, z);
+  upper.rotation.y = 0.2;
+  const crater = mesh(new THREE.TorusGeometry(3.9, 0.75, 8, 24), mat(0x343038), x, 14.8, z);
+  crater.rotation.x = Math.PI / 2;
+  const lava = new THREE.Mesh(new THREE.CircleGeometry(3.0, 24),
+    new THREE.MeshBasicMaterial({ color: 0xff5a18, transparent: true, opacity: 0.9 }));
+  lava.rotation.x = -Math.PI / 2;
+  lava.position.set(x, 14.65, z);
+  scene.add(lava);
+  const glow = new THREE.PointLight(0xff5b22, 2.2, 30, 2);
+  glow.position.set(x, 17, z);
+  volcanoBeacon.add(glow);
+  volcanoBeacon.position.set(x, 16, z);
+  mesh(sphereG(0.55, 14, 10), mat(0xffd18a, 0xff5a18), 0, 0, 0, volcanoBeacon);
+  scene.add(volcanoBeacon);
+  addObstacle(x, z, 10.5);
+})();
+
+const observatory = new THREE.Group();
+(function buildObservatory() {
+  const x = -61, z = -50;
+  const base = mesh(cylG(5.2, 6.4, 1.1, 10), mat(0x667887), x, 0.55, z);
+  base.castShadow = true;
+  mesh(cylG(3.7, 4.4, 5.2, 10), mat(0x526576), x, 3.6, z);
+  mesh(new THREE.SphereGeometry(4.1, 18, 12, 0, Math.PI * 2, 0, Math.PI / 2),
+    mat(0x829eb2, 0x203c50), x, 6.2, z);
+  const ring = mesh(new THREE.TorusGeometry(4.25, 0.22, 8, 32), mat(0x8beaff, 0x42c8ee), x, 6.25, z);
+  ring.rotation.x = Math.PI / 2;
+  for (let i = 0; i < 4; i++) {
+    const a = i * Math.PI / 2;
+    mesh(cylG(0.35, 0.45, 3.8, 8), mat(0x9caab5),
+      x + Math.cos(a) * 4.7, 1.9, z + Math.sin(a) * 4.7);
+  }
+  observatory.position.set(x, 8, z);
+  const star = mesh(sphereG(0.5, 14, 10), mat(0x9eeaff, 0x54d8ff), 0, 0, 0, observatory);
+  star.userData.baseY = 0;
+  scene.add(observatory);
+  addObstacle(x, z, 6.4);
+})();
+
 /* Bäume und Felsen */
 function spotIsFree(x, z, r) {
   if (Math.hypot(x, z) < 7) return false;
@@ -295,7 +342,7 @@ function scatter(count, radius, build) {
     made++;
   }
 }
-scatter(58, 0.7, (x, z) => {
+scatter(92, 0.7, (x, z) => {
   const tree = new THREE.Group();
   tree.position.set(x, 0, z);
   const s = 0.8 + worldRng() * 0.6;
@@ -312,7 +359,7 @@ scatter(58, 0.7, (x, z) => {
   }
   scene.add(tree);
 });
-scatter(27, 1.1, (x, z) => {
+scatter(44, 1.1, (x, z) => {
   const rock = mesh(rockG(1.1), mat(worldRng() > 0.5 ? 0x8c9096 : 0x777d85), x, 0.45, z);
   rock.scale.set(0.8 + worldRng() * 0.25, 0.6 + worldRng() * 0.4, 0.8 + worldRng() * 0.25);
   rock.rotation.y = worldRng() * 3;
@@ -320,14 +367,14 @@ scatter(27, 1.1, (x, z) => {
 
 /* Wolken */
 const clouds = [];
-for (let i = 0; i < 14; i++) {
+for (let i = 0; i < 20; i++) {
   const cloud = new THREE.Group();
   for (let j = 0; j < 4; j++) {
     const puff = mesh(rockG(2.2), mat(0xffffff, 0x555555), j * 2.4 - 3.6, worldRng(), worldRng() * 2, cloud);
     puff.castShadow = false;
     puff.scale.setScalar(0.7 + worldRng() * 0.6);
   }
-  cloud.position.set(worldRng() * 300 - 150, 36 + worldRng() * 12, worldRng() * 300 - 150);
+  cloud.position.set(worldRng() * 420 - 210, 40 + worldRng() * 15, worldRng() * 420 - 210);
   scene.add(cloud);
   clouds.push(cloud);
 }
