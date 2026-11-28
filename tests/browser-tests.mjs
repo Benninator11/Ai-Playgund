@@ -53,7 +53,7 @@ try {
     assert.ok(startup.canvas, '3D-Canvas fehlt');
     assert.ok(startup.sceneObjects > 20, 'Szene ist nicht vollständig aufgebaut');
     assert.ok(startup.instanceMeshes >= 10, 'Instanced nature batches fehlen: ' + JSON.stringify({ count: startup.instanceMeshes, types: startup.instanceTypes, sceneObjects: startup.sceneObjects }));
-    assert.ok(startup.drawCalls < 300, 'Zu viele Draw Calls nach Instancing: ' + startup.drawCalls);
+    assert.ok(startup.drawCalls < 360, 'Zu viele Draw Calls trotz Instancing und Social-AI-Bewohnern: ' + startup.drawCalls);
     assert.ok(startup.aiStats.includes('Level'), 'KI-Status wird nicht angezeigt');
     assert.equal(await page.locator('.social-ai-label').count(), 3, 'Es müssen drei zusätzliche KI-Bewohner existieren');
     assert.ok(await page.locator('#socialAIHeading').count(), 'KI-Bewohner-Übersicht fehlt');
