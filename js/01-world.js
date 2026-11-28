@@ -301,6 +301,17 @@ const volcanoBeacon = new THREE.Group();
   addObstacle(x, z, 10.5);
 })();
 
+const AI_HAZARDS = [
+  { id: 'volcano', name: 'Vulkanhitze', x: 24, z: 68, radius: 13.2, damage: 20 },
+  { id: 'toxicBog', name: 'Giftiger Sumpf', x: -47, z: -17, radius: 7.4, damage: 10 },
+  { id: 'electricField', name: 'Elektrofeld', x: 54, z: -40, radius: 7.2, damage: 14 }
+];
+
+(function markVolcanoDanger() {
+  const ring = mesh(new THREE.TorusGeometry(13.2, 0.24, 8, 64), mat(0xff713b, 0xb82e12), 24, 0.08, 68);
+  ring.rotation.x = Math.PI / 2;
+})();
+
 const observatory = new THREE.Group();
 (function buildObservatory() {
   const x = -61, z = -50;
@@ -323,6 +334,49 @@ const observatory = new THREE.Group();
   addObstacle(x, z, 6.4);
 })();
 
+/* Neue Gefahrenzonen: giftiger Sumpf und elektrisches Feld */
+(function buildToxicBog() {
+  const h = AI_HAZARDS.find(zone => zone.id === 'toxicBog');
+  const pool = new THREE.Mesh(new THREE.CircleGeometry(h.radius - 0.45, 40),
+    new THREE.MeshStandardMaterial({ color: 0x597c38, emissive: 0x263e12, roughness: 0.28,
+      metalness: 0.12, transparent: true, opacity: 0.88 }));
+  pool.rotation.x = -Math.PI / 2;
+  pool.position.set(h.x, 0.045, h.z);
+  scene.add(pool);
+  const rim = mesh(new THREE.TorusGeometry(h.radius, 0.3, 8, 48), mat(0x617b39, 0x253a11), h.x, 0.13, h.z);
+  rim.rotation.x = Math.PI / 2;
+  for (let i = 0; i < 7; i++) {
+    const a = i * Math.PI * 2 / 7;
+    const bubble = mesh(sphereG(0.27 + (i % 3) * 0.07, 10, 8), mat(0x9bd45b, 0x456b18),
+      h.x + Math.cos(a) * (2.1 + (i % 2)), 0.3, h.z + Math.sin(a) * (2.1 + (i % 2)));
+    bubble.scale.y = 0.65;
+  }
+  const mist = new THREE.PointLight(0x9acb42, 1.4, 17, 2);
+  mist.position.set(h.x, 2.4, h.z);
+  scene.add(mist);
+})();
+
+(function buildElectricField() {
+  const h = AI_HAZARDS.find(zone => zone.id === 'electricField');
+  const ring = mesh(new THREE.TorusGeometry(h.radius, 0.14, 8, 48), mat(0x6daeff, 0x286bce), h.x, 0.12, h.z);
+  ring.rotation.x = Math.PI / 2;
+  const inner = mesh(new THREE.TorusGeometry(3.1, 0.075, 8, 36), mat(0xb1d5ff, 0x4e8df0), h.x, 0.18, h.z);
+  inner.rotation.x = Math.PI / 2;
+  for (let i = 0; i < 3; i++) {
+    const a = i * Math.PI * 2 / 3 - Math.PI / 2;
+    const px = h.x + Math.cos(a) * 5.4;
+    const pz = h.z + Math.sin(a) * 5.4;
+    mesh(cylG(0.17, 0.25, 2.4, 8), mat(0x344d71, 0x152f58), px, 1.2, pz);
+    mesh(sphereG(0.38, 12, 8), mat(0x9bd0ff, 0x4e9fff), px, 2.55, pz);
+    const light = new THREE.PointLight(0x579cff, 1.25, 10, 2);
+    light.position.set(px, 2.5, pz);
+    scene.add(light);
+  }
+  const centerLight = new THREE.PointLight(0x4d8fff, 1.1, 15, 2);
+  centerLight.position.set(h.x, 1.2, h.z);
+  scene.add(centerLight);
+})();
+
 /* Bäume und Felsen */
 function spotIsFree(x, z, r) {
   if (Math.hypot(x, z) < 7) return false;
@@ -330,6 +384,7 @@ function spotIsFree(x, z, r) {
   if (dist2d(x, z, POND.x, POND.z) < POND.r + 2.5) return false;
   if (Math.abs(x - POND.x) < BRIDGE.half + 3.5 && Math.abs(z - POND.z) < 4) return false;
   if (dist2d(x, z, RUIN.x, RUIN.z) < 8) return false;
+  if (AI_HAZARDS.some(h => dist2d(x, z, h.x, h.z) < h.radius + r + 1.5)) return false;
   return obstacles.every(o => dist2d(x, z, o.x, o.z) > o.r + r + 2.2);
 }
 function scatter(count, radius, build) {
