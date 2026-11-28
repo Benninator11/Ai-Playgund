@@ -24,6 +24,7 @@ Die 3D-Darstellung basiert auf [Three.js](https://threejs.org/). Der Multiplayer
 - Erweiterte Außenregion mit Frostbucht, Windklippen, Schiffswrack und Dünenfeld
 - Animiertes Wasser mit reduzierter Geometrie und begrenzter Update-Frequenz, Wolken, Beleuchtung und Schatten
 - Instanzierte Grashalme, Bäume, Blüten und Felsen für deutlich weniger Draw Calls
+- Schneller vorgefülltes KI-Wegenetz: Hindernisse werden räumlich in das Navigationsgitter eingetragen, statt bei jeder einzelnen Gitterzelle erneut vollständig durchsucht zu werden
 - Adaptive Renderauflösung, die die Bildrate beobachtet und die Pixeldichte bei Bedarf automatisch anpasst
 
 ### Autonome KI
