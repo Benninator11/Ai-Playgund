@@ -12,6 +12,9 @@ const ai = {
   x: 0, y: 0, z: 0, rotY: 0, air: 0, vy: 0, hover: 0,
   equipment: 'none', coins: 0, thought: 'Erkunde die Insel...', moving: false,
   thoughtUntil: 0, nextAmbientThoughtAt: 7, lastAmbientThought: '',
+  coinMagnetUntil: 0, xpBoostUntil: 0, jumpBoostUntil: 0, luckCharmUntil: 0,
+  radarUntil: 0, slowTimeUntil: 0,
+  missionIndex: 0, missionProgress: 0, missionCompleted: 0,
   state: 'idle', timer: 1, path: [], pathIndex: 0, targetId: null, goal: null,
   cooldowns: new Map(), memory: new Map(), visitedZones: new Map(), lastZone: '',
   preferences: { coin: 0, beacon: 0, campfire: 0, energy: 0, jumppad: 0, crate: 0, medkit: 0, star: 0, speed: 0, shield: 0 },
@@ -24,6 +27,118 @@ const ai = {
 };
 
 /* ===================== Items ===================== */
+function buildRareItemVisual(root, type) {
+  const group = new THREE.Group();
+  root.add(group);
+  const palette = {
+    batteryPack: 0x54e5ae, heartCrystal: 0xff5478, megaStar: 0xffe26b, goldChest: 0xe4aa37,
+    coinMagnet: 0xf05a62, doubleXP: 0xc58bff, jumpBoost: 0xb58aff, repairDrone: 0x71e9d1,
+    turboBattery: 0x5de5ff, sunShard: 0xffc94f, moonShard: 0x9ab8ff, luckCharm: 0x75d65b,
+    radarPulse: 0x67e9ff, teleportRune: 0x9f9bff, frostShield: 0x9beaff, springCoil: 0x66e8a4,
+    mysteryBox: 0x9b75ef, emerald: 0x42d98e, energyFlower: 0x88efa8, timeCrystal: 0xb897ff
+  };
+  const color = palette[type] || 0xffffff;
+  const glow = mat(color, color);
+  const metal = mat(0x29384b);
+  const ring = mesh(new THREE.TorusGeometry(0.72, 0.055, 7, 24), glow, 0, 0.9, 0, group);
+  ring.rotation.x = Math.PI / 2;
+
+  if (type === 'batteryPack') {
+    mesh(boxG(0.92, 1.12, 0.68), mat(0x287a61), 0, 0.86, 0, group);
+    mesh(boxG(0.58, 0.16, 0.72), glow, 0, 1.28, 0, group);
+    mesh(boxG(0.2, 0.18, 0.14), mat(0xe4f8e9), 0, 1.52, 0, group);
+  } else if (type === 'heartCrystal') {
+    mesh(sphereG(0.34, 12, 8), glow, -0.22, 1.16, 0, group);
+    mesh(sphereG(0.34, 12, 8), glow, 0.22, 1.16, 0, group);
+    const point = mesh(coneG(0.46, 0.72, 4), glow, 0, 0.82, 0, group);
+    point.rotation.z = Math.PI;
+  } else if (type === 'megaStar') {
+    const star = mesh(new THREE.OctahedronGeometry(0.78, 0), glow, 0, 1.12, 0, group);
+    star.rotation.y = Math.PI / 4;
+    mesh(new THREE.TorusGeometry(0.98, 0.045, 6, 28), mat(0xfff4b0), 0, 1.12, 0, group).rotation.x = Math.PI / 2;
+  } else if (type === 'goldChest' || type === 'mysteryBox') {
+    const boxMat = type === 'goldChest' ? mat(0x9c5d22) : mat(0x533a9b);
+    const bandMat = type === 'goldChest' ? glow : mat(0xffe6a1);
+    mesh(boxG(1.08, 0.74, 0.86), boxMat, 0, 0.76, 0, group);
+    mesh(boxG(1.16, 0.18, 0.94), bandMat, 0, 1.2, 0, group);
+    mesh(boxG(0.2, 0.34, 0.08), mat(0xffefb5), 0, 0.98, 0.48, group);
+    if (type === 'mysteryBox') mesh(sphereG(0.16, 10, 8), mat(0xfff2a1), 0.18, 1.48, 0, group);
+  } else if (type === 'coinMagnet') {
+    const u = mesh(new THREE.TorusGeometry(0.42, 0.16, 10, 22, Math.PI * 1.5), mat(0xf05a62), 0, 1.05, 0, group);
+    u.rotation.z = Math.PI / 4;
+    mesh(boxG(0.24, 0.34, 0.28), mat(0x68d8ff), -0.42, 0.78, 0, group);
+    mesh(boxG(0.24, 0.34, 0.28), mat(0x68d8ff), 0.42, 0.78, 0, group);
+  } else if (type === 'doubleXP') {
+    mesh(new THREE.OctahedronGeometry(0.52, 0), mat(0xb77cff, 0x8c43db), -0.3, 1.12, 0, group);
+    mesh(new THREE.OctahedronGeometry(0.52, 0), mat(0x65eaff, 0x238bbd), 0.3, 1.12, 0, group);
+    mesh(boxG(0.13, 0.5, 0.13), mat(0xffffff), 0, 1.12, 0.44, group);
+  } else if (type === 'jumpBoost' || type === 'springCoil') {
+    for (let i = 0; i < (type === 'springCoil' ? 5 : 3); i++) {
+      const coil = mesh(new THREE.TorusGeometry(0.36 + i * 0.04, 0.075, 7, 20),
+        glow, 0, 0.58 + i * 0.22, 0, group);
+      coil.rotation.x = Math.PI / 2;
+    }
+    mesh(coneG(0.28, 0.62, 5), mat(0xffffff), 0, 1.72, 0, group);
+  } else if (type === 'repairDrone') {
+    mesh(boxG(0.64, 0.52, 0.58), mat(0xdce9f2), 0, 1.02, 0, group);
+    mesh(sphereG(0.13, 10, 8), glow, 0, 1.08, 0.32, group);
+    [-0.62, 0.62].forEach(x => {
+      mesh(boxG(0.46, 0.12, 0.14), mat(0x6da9c5), x, 1.02, 0, group);
+      mesh(sphereG(0.13, 8, 6), glow, x * 1.5, 1.02, 0, group);
+    });
+    mesh(cylG(0.08, 0.08, 0.48, 7), metal, 0, 1.48, 0, group);
+  } else if (type === 'turboBattery') {
+    mesh(cylG(0.46, 0.46, 1.08, 12), mat(0x237fa9), 0, 0.96, 0, group);
+    mesh(cylG(0.52, 0.52, 0.15, 12), mat(0xe3f6ff), 0, 1.52, 0, group);
+    mesh(coneG(0.23, 0.52, 4), mat(0xfff59b), 0, 1.02, 0.48, group);
+  } else if (type === 'sunShard') {
+    mesh(new THREE.OctahedronGeometry(0.46, 0), glow, 0, 1.1, 0, group);
+    for (let i = 0; i < 8; i++) {
+      const a = i * Math.PI / 4;
+      const ray = mesh(coneG(0.1, 0.38, 5), mat(0xffef9c), Math.cos(a) * 0.72, 1.1, Math.sin(a) * 0.72, group);
+      ray.rotation.z = -a;
+    }
+  } else if (type === 'moonShard') {
+    const crescent = mesh(new THREE.TorusGeometry(0.52, 0.19, 10, 24, Math.PI * 1.55), glow, 0, 1.08, 0, group);
+    crescent.rotation.z = -0.55;
+    mesh(sphereG(0.13, 8, 6), mat(0xf7fbff), 0.2, 1.42, 0, group);
+  } else if (type === 'luckCharm') {
+    mesh(cylG(0.07, 0.09, 0.62, 7), mat(0x6c9e39), 0, 0.78, 0, group);
+    [[-0.18,1.24],[0.18,1.24],[-0.18,1.52],[0.18,1.52]].forEach(p =>
+      mesh(sphereG(0.22, 10, 7), glow, p[0], p[1], 0, group));
+  } else if (type === 'radarPulse') {
+    mesh(cylG(0.12, 0.12, 0.78, 8), metal, 0, 0.76, 0, group);
+    mesh(sphereG(0.2, 12, 8), glow, 0, 1.26, 0, group);
+    for (let i = 0; i < 3; i++) {
+      const scan = mesh(new THREE.TorusGeometry(0.38 + i * 0.2, 0.035, 6, 24), glow, 0, 0.8 + i * 0.14, 0, group);
+      scan.rotation.x = Math.PI / 2;
+    }
+  } else if (type === 'teleportRune') {
+    mesh(new THREE.OctahedronGeometry(0.42, 0), mat(0x718cff, 0x4353d2), 0, 1.08, 0, group);
+    const portal = mesh(new THREE.TorusGeometry(0.82, 0.09, 8, 26), glow, 0, 1.08, 0, group);
+    portal.rotation.x = Math.PI / 2;
+    portal.rotation.y = Math.PI / 4;
+  } else if (type === 'frostShield') {
+    mesh(new THREE.OctahedronGeometry(0.58, 1), glow, 0, 1.1, 0, group);
+    const frostRing = mesh(new THREE.TorusGeometry(0.9, 0.055, 6, 28), mat(0xd4f8ff), 0, 1.1, 0, group);
+    frostRing.rotation.x = Math.PI / 2;
+  } else if (type === 'emerald') {
+    mesh(new THREE.DodecahedronGeometry(0.64, 0), glow, 0, 1.1, 0, group);
+  } else if (type === 'energyFlower') {
+    mesh(cylG(0.07, 0.1, 0.85, 7), mat(0x3e9b55), 0, 0.52, 0, group);
+    for (let i = 0; i < 6; i++) {
+      const a = i * Math.PI / 3;
+      mesh(sphereG(0.23, 10, 7), glow, Math.cos(a) * 0.39, 1.14, Math.sin(a) * 0.39, group);
+    }
+    mesh(sphereG(0.2, 12, 8), mat(0xffe77a), 0, 1.14, 0, group);
+  } else if (type === 'timeCrystal') {
+    mesh(new THREE.OctahedronGeometry(0.6, 0), glow, 0, 1.08, 0, group);
+    const clockRing = mesh(new THREE.TorusGeometry(0.82, 0.055, 7, 28), mat(0xffe4a6), 0, 1.08, 0, group);
+    clockRing.rotation.y = Math.PI / 2;
+  }
+  return group;
+}
+
 function buildItemMesh(type) {
   const g = new THREE.Group();
   if (type === 'coin') {
@@ -114,6 +229,8 @@ function buildItemMesh(type) {
     glow.position.set(0, 1, 0);
     g.add(glow);
     g.userData.shield = { orb: orb, ring: ring, ring2: ring2, glow: glow };
+  } else if (NEW_ITEM_TYPES.includes(type)) {
+    g.userData.rareItem = buildRareItemVisual(g, type);
   } else {
     const box = new THREE.Group();
     g.add(box);
@@ -234,6 +351,11 @@ function animateItems(t, dt) {
       u.shield.ring.rotation.z = t * 1.15 + item.id;
       u.shield.ring2.rotation.x = -t * 1.35;
       u.shield.glow.intensity = 1.15 + Math.sin(t * 4.5 + item.id) * 0.35;
+    } else if (u.rareItem) {
+      u.rareItem.position.y = 0.12 + Math.sin(t * 2.6 + item.id) * 0.14;
+      u.rareItem.rotation.y = t * 0.85 + item.id * 0.31;
+      const pulse = 1 + Math.sin(t * 3.4 + item.id) * 0.055;
+      u.rareItem.scale.setScalar(pulse);
     } else {
       item.shake = Math.max(0, item.shake - dt);
       u.box.rotation.z = Math.sin(item.shake * 35) * item.shake * 0.18;
