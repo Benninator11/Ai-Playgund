@@ -27,6 +27,10 @@ Die 3D-Darstellung basiert auf [Three.js](https://threejs.org/). Der Multiplayer
 - Erkundet die Insel selbstständig
 - Erkennt Objekte und bewegt sich zu interessanten Punkten
 - A*-Wegfindung mit Kollisionsprüfung und geglätteten Wegen
+- Ortsgedächtnis: merkt sich besuchte Bereiche und sucht bewusst nach unbekannten Zonen
+- Bewertet Ziele nach Entfernung, Interesse, Wiederholung und gewähltem KI-Modus
+- Drei Verhaltensprofile: Ausgeglichen, Entdecker und Sammler
+- Pause/Fortsetzen und XP-/Level-Fortschritt
 - Umgeht Hindernisse und sucht bei Bedarf neue Wege
 - Interagiert mit Münzen, Sprungpads, Lagerfeuern und Kisten
 
@@ -34,11 +38,15 @@ Die 3D-Darstellung basiert auf [Three.js](https://threejs.org/). Der Multiplayer
 - **Jetpack:** Die KI kann schweben
 - **Speed-Boots:** Erhöhen die Bewegungsgeschwindigkeit
 - **Zauberhut:** Kosmetische Ausrüstung
-- Platzierbare Sprungpads, Lagerfeuer, Holzkisten und Goldmünzen
+- Platzierbare Sprungpads, Lagerfeuer, Holzkisten, Goldmünzen und Signal-Beacons
+- Signal-Beacons geben der KI Erfahrungspunkte und werden als langfristige Ziele gespeichert
 - KI zurücksetzen und platzierte Objekte entfernen
 
 ### Kamera und Multiplayer
 - Freie Kamera und KI-Verfolgungsmodus
+- Minikarte mit KI-Position, Zielen, Landmarken und aktuellem Weg
+- Dynamischer Tag-/Nachtzyklus
+- Leuchtturm und leuchtender Kristallgarten als neue Orientierungspunkte
 - Tastatur- und Maussteuerung
 - Räume erstellen und per Host-ID beitreten
 - Spieler-Drohnen und Synchronisierung der gemeinsamen Spielwelt
@@ -71,7 +79,7 @@ Ai-Playgund/
 | `js/03-ai.js` | Kollisionen, A*-Navigation und autonome KI-Logik |
 | `js/04-multiplayer.js` | Spielerdrohnen, HUD-Hilfen und PeerJS |
 | `js/05-controls.js` | Aktionen, Kamera, Tastatur und Maus |
-| `js/06-app.js` | Overlays, Simulation und Render-Schleife |
+| `js/06-app.js` | Overlays, dynamische Beleuchtung, Minikarte und Render-Schleife |
 
 Die JavaScript-Dateien werden in definierter Reihenfolge ausgeführt. Der Loader startet ihre Downloads parallel, damit die gemeinsame Laufzeitumgebung erhalten bleibt und die Dateien nicht unnötig nacheinander geladen werden müssen.
 
