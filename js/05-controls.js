@@ -49,6 +49,8 @@ let pitch = -0.52;
 camera.rotation.set(pitch, yaw, 0);
 const keys = new Set();
 const followLook = new THREE.Vector3();
+const touchMove = { x: 0, y: 0, pointerId: null };
+let touchVertical = 0;
 const MOVE_KEYS = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
   'Space', 'ShiftLeft', 'ShiftRight'];
 
@@ -79,9 +81,12 @@ function updateCamera(dt) {
     camera.lookAt(followLook);
     return;
   }
-  const forward = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
-  const right = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
-  const up = (keys.has('Space') ? 1 : 0) - (keys.has('ShiftLeft') || keys.has('ShiftRight') ? 1 : 0);
+  const forward = clamp((keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) -
+    (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0) + touchMove.y, -1, 1);
+  const right = clamp((keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) -
+    (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0) + touchMove.x, -1, 1);
+  const up = clamp((keys.has('Space') ? 1 : 0) -
+    (keys.has('ShiftLeft') || keys.has('ShiftRight') ? 1 : 0) + touchVertical, -1, 1);
   const move = new THREE.Vector3(
     -Math.sin(yaw) * forward + Math.cos(yaw) * right, 0,
     -Math.cos(yaw) * forward - Math.sin(yaw) * right);
@@ -138,16 +143,17 @@ canvas.addEventListener('pointerdown', e => {
     clickStart = { id: e.pointerId, x: e.clientX, y: e.clientY };
   }
 });
-canvas.addEventListener('pointermove', e => {
+function moveCameraLook(e, sensitivity) {
   if (!looking || looking.id !== e.pointerId) return;
-  if (!(e.buttons & 2)) { looking = null; return; }
+  if (!looking.touch && !(e.buttons & 2)) { looking = null; return; }
   const dx = e.clientX - looking.x, dy = e.clientY - looking.y;
   looking.x = e.clientX;
   looking.y = e.clientY;
   if (cameraMode !== 'free') return;
-  yaw -= dx * 0.004;
-  pitch = clamp(pitch - dy * 0.004, -1.5, 1.5);
-});
+  yaw -= dx * sensitivity;
+  pitch = clamp(pitch - dy * sensitivity, -1.5, 1.5);
+}
+canvas.addEventListener('pointermove', e => moveCameraLook(e, 0.004));
 canvas.addEventListener('pointerup', e => {
   if (e.button === 2) {
     looking = null;
@@ -165,6 +171,123 @@ canvas.addEventListener('pointerup', e => {
 canvas.addEventListener('pointercancel', () => {
   looking = null;
   clickStart = null;
+});
+
+/* ===================== Touch-Steuerung ===================== */
+const moveStick = $('moveStick');
+const moveKnob = moveStick && moveStick.querySelector('.touch-knob');
+const lookPad = $('lookPad');
+const lookKnob = lookPad && lookPad.querySelector('.touch-knob');
+
+function resetMoveStick() {
+  touchMove.x = 0;
+  touchMove.y = 0;
+  touchMove.pointerId = null;
+  if (moveKnob) {
+    moveKnob.style.left = '50%';
+    moveKnob.style.top = '50%';
+  }
+}
+if (moveStick && moveKnob) {
+  moveStick.addEventListener('pointerdown', e => {
+    if (touchMove.pointerId !== null) return;
+    e.preventDefault();
+    touchMove.pointerId = e.pointerId;
+    try { moveStick.setPointerCapture(e.pointerId); } catch (err) { /* Pointer Capture optional */ }
+    updateMoveStick(e);
+  });
+  moveStick.addEventListener('pointermove', e => {
+    if (e.pointerId === touchMove.pointerId) updateMoveStick(e);
+  });
+  const endMove = e => {
+    if (e.pointerId === touchMove.pointerId) resetMoveStick();
+  };
+  moveStick.addEventListener('pointerup', endMove);
+  moveStick.addEventListener('pointercancel', endMove);
+  moveStick.addEventListener('lostpointercapture', resetMoveStick);
+}
+function updateMoveStick(e) {
+  const rect = moveStick.getBoundingClientRect();
+  const max = rect.width * 0.29;
+  const dx = clamp(e.clientX - (rect.left + rect.width / 2), -max, max);
+  const dy = clamp(e.clientY - (rect.top + rect.height / 2), -max, max);
+  touchMove.x = dx / max;
+  touchMove.y = -dy / max;
+  moveKnob.style.left = 'calc(50% + ' + dx.toFixed(1) + 'px)';
+  moveKnob.style.top = 'calc(50% + ' + dy.toFixed(1) + 'px)';
+}
+
+if (lookPad) {
+  lookPad.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    if (cameraMode !== 'free') setCameraMode('free');
+    looking = { id: e.pointerId, x: e.clientX, y: e.clientY, touch: true };
+    try { lookPad.setPointerCapture(e.pointerId); } catch (err) { /* Pointer Capture optional */ }
+  });
+  lookPad.addEventListener('pointermove', e => {
+    if (!looking || looking.id !== e.pointerId || !looking.touch) return;
+    moveCameraLook(e, 0.006);
+    if (lookKnob) {
+      const rect = lookPad.getBoundingClientRect();
+      const max = rect.width * 0.22;
+      const dx = clamp(e.clientX - (rect.left + rect.width / 2), -max, max);
+      const dy = clamp(e.clientY - (rect.top + rect.height / 2), -max, max);
+      lookKnob.style.left = 'calc(50% + ' + dx.toFixed(1) + 'px)';
+      lookKnob.style.top = 'calc(50% + ' + dy.toFixed(1) + 'px)';
+    }
+  });
+  const endLook = e => {
+    if (!looking || looking.id !== e.pointerId || !looking.touch) return;
+    looking = null;
+    if (lookKnob) { lookKnob.style.left = '50%'; lookKnob.style.top = '50%'; }
+  };
+  lookPad.addEventListener('pointerup', endLook);
+  lookPad.addEventListener('pointercancel', endLook);
+  lookPad.addEventListener('lostpointercapture', () => {
+    if (looking && looking.touch) looking = null;
+    if (lookKnob) { lookKnob.style.left = '50%'; lookKnob.style.top = '50%'; }
+  });
+}
+
+function bindVerticalHold(button, amount) {
+  if (!button) return;
+  let activePointer = null;
+  const release = e => {
+    if (e.pointerId !== activePointer) return;
+    activePointer = null;
+    if (touchVertical === amount) touchVertical = 0;
+  };
+  button.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    activePointer = e.pointerId;
+    touchVertical = amount;
+    try { button.setPointerCapture(e.pointerId); } catch (err) { /* Pointer Capture optional */ }
+  });
+  button.addEventListener('pointerup', release);
+  button.addEventListener('pointercancel', release);
+  button.addEventListener('lostpointercapture', () => {
+    activePointer = null;
+    if (touchVertical === amount) touchVertical = 0;
+  });
+}
+bindVerticalHold($('touchRise'), 1);
+bindVerticalHold($('touchDescend'), -1);
+
+const mobileNetToggle = $('mobileNetToggle');
+const mobileGameToggle = $('mobileGameToggle');
+if (mobileNetToggle) mobileNetToggle.addEventListener('click', () => {
+  const open = !document.body.classList.contains('mobile-net-open');
+  document.body.classList.toggle('mobile-net-open', open);
+  document.body.classList.remove('mobile-game-open');
+  mobileNetToggle.setAttribute('aria-expanded', String(open));
+  if (mobileGameToggle) mobileGameToggle.setAttribute('aria-expanded', 'false');
+});
+if (mobileGameToggle) mobileGameToggle.addEventListener('click', () => {
+  const open = !document.body.classList.contains('mobile-game-open');
+  document.body.classList.toggle('mobile-game-open', open);
+  document.body.classList.remove('mobile-net-open');
+  mobileGameToggle.setAttribute('aria-expanded', String(open));
+  if (mobileNetToggle) mobileNetToggle.setAttribute('aria-expanded', 'false');
 });
 
 document.querySelectorAll('[data-cam]').forEach(b => b.addEventListener('click', () => setCameraMode(b.dataset.cam)));
