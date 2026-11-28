@@ -207,6 +207,16 @@ function groundHeight(x, z) {
 const obstacles = [];
 function addObstacle(x, z, r) { obstacles.push({ x: x, z: z, r: r }); }
 
+function addBuildingWallObstacles(x, z, radius, doorHalfAngle, segments, obstacleRadius) {
+  const doorAngle = Math.PI / 2; // +X direction
+  for (let i = 0; i < segments; i++) {
+    const angle = (i / segments) * Math.PI * 2;
+    let delta = Math.atan2(Math.sin(angle - doorAngle), Math.cos(angle - doorAngle));
+    if (Math.abs(delta) < doorHalfAngle + Math.PI / segments) continue;
+    addObstacle(x + Math.sin(angle) * radius, z + Math.cos(angle) * radius, obstacleRadius);
+  }
+}
+
 /* Steinruine */
 (function buildRuin() {
   const floor = mesh(cylG(6, 6.2, 0.12, 10), mat(0xa7a595), RUIN.x, 0.04, RUIN.z);
@@ -229,6 +239,27 @@ function addObstacle(x, z, r) { obstacles.push({ x: x, z: z, r: r }); }
   fallen.rotation.z = Math.PI / 2;
   addObstacle(RUIN.x + 0.7, RUIN.z + 3.2, 0.8);
   addObstacle(RUIN.x + 2.3, RUIN.z + 3.2, 0.8);
+
+  /* Das alte Gemäuer wurde zum begehbaren Ruinenarchiv umgebaut. */
+  addBuildingWallObstacles(RUIN.x, RUIN.z, 5.45, 0.62, 36, 0.48);
+  mesh(boxG(6.6, 0.18, 0.42), mat(0x766047), RUIN.x - 0.3, 3.45, RUIN.z - 4.3);
+  mesh(boxG(0.42, 0.18, 6.6), mat(0x766047), RUIN.x - 4.3, 3.45, RUIN.z + 0.2);
+  mesh(boxG(0.42, 0.18, 6.6), mat(0x766047), RUIN.x + 4.3, 3.45, RUIN.z - 0.4);
+  const rug = mesh(boxG(3.2, 0.08, 2.2), mat(0x8b6846), RUIN.x - 0.7, 0.14, RUIN.z + 0.6);
+  rug.castShadow = false;
+  const archiveTable = new THREE.Group();
+  archiveTable.position.set(RUIN.x - 0.7, 0, RUIN.z + 0.45);
+  scene.add(archiveTable);
+  mesh(boxG(2.0, 0.18, 1.1), mat(0x6f4a2d), 0, 0.95, 0, archiveTable);
+  [ [-0.78, -0.38], [0.78, -0.38], [-0.78, 0.38], [0.78, 0.38] ].forEach(p =>
+    mesh(boxG(0.12, 0.9, 0.12), mat(0x56391f), p[0], 0.45, p[1], archiveTable));
+  mesh(boxG(1.5, 1.7, 0.5), mat(0x755339), RUIN.x - 3.7, 0.9, RUIN.z - 1.6);
+  mesh(boxG(1.2, 1.45, 0.5), mat(0x62462f), RUIN.x + 3.55, 0.75, RUIN.z + 1.3);
+  mesh(sphereG(0.45, 12, 8), mat(0x8bd7ff, 0x3c9de1), RUIN.x - 0.7, 1.35, RUIN.z + 0.45);
+  mesh(cylG(0.16, 0.2, 0.75, 8), mat(0x80613c), RUIN.x + 2.7, 0.38, RUIN.z - 2.1);
+  const archiveGlow = new THREE.PointLight(0xffc66b, 1.25, 9, 2);
+  archiveGlow.position.set(RUIN.x - 0.7, 2.0, RUIN.z + 0.45);
+  scene.add(archiveGlow);
 })();
 
 /* Neue Orientierungspunkte: Leuchtturm und Kristallgarten */
@@ -238,13 +269,23 @@ const lighthouseBeacon = new THREE.Group();
   const tower = new THREE.Group();
   tower.position.set(x, 0, z);
   scene.add(tower);
-  mesh(cylG(2.1, 2.5, 0.8, 12), mat(0x827c70), 0, 0.4, 0, tower);
-  mesh(cylG(1.45, 1.8, 7.6, 12), mat(0xe8e5d7), 0, 4.5, 0, tower);
-  mesh(cylG(1.52, 1.52, 0.35, 12), mat(0xb94f42), 0, 2.2, 0, tower);
-  mesh(cylG(1.52, 1.52, 0.35, 12), mat(0xb94f42), 0, 6.3, 0, tower);
+  const foundation = mesh(new THREE.TorusGeometry(2.12, 0.28, 8, 24), mat(0x827c70), 0, 0.26, 0, tower);
+  foundation.rotation.x = Math.PI / 2;
+  const roomFloor = mesh(new THREE.CircleGeometry(1.78, 32), mat(0x9a7951), 0, 0.06, 0, tower);
+  roomFloor.rotation.x = -Math.PI / 2;
+  roomFloor.castShadow = false;
+  const doorStart = Math.PI * 0.75;
+  const doorSweep = Math.PI * 1.5;
+  mesh(new THREE.CylinderGeometry(1.45, 1.8, 7.6, 20, 1, true, doorStart, doorSweep),
+    mat(0xe8e5d7), 0, 4.0, 0, tower);
+  mesh(new THREE.CylinderGeometry(1.52, 1.52, 0.35, 12, 1, true, doorStart, doorSweep),
+    mat(0xb94f42), 0, 2.2, 0, tower);
+  mesh(new THREE.CylinderGeometry(1.52, 1.52, 0.35, 12, 1, true, doorStart, doorSweep),
+    mat(0xb94f42), 0, 6.3, 0, tower);
   for (let i = 0; i < 4; i++) {
+    if (i === 1) continue;
     const a = i * Math.PI / 2;
-    const windowMesh = mesh(boxG(0.42, 0.9, 0.12), mat(0x31516a, 0x102b3e), Math.sin(a) * 1.48, 4.5, Math.cos(a) * 1.48, tower);
+    const windowMesh = mesh(boxG(0.42, 0.9, 0.12), mat(0x31516a, 0x102b3e), Math.sin(a) * 1.48, 4.0, Math.cos(a) * 1.48, tower);
     windowMesh.rotation.y = a;
   }
   mesh(cylG(1.45, 1.45, 0.35, 12), mat(0x303b4b), 0, 8.3, 0, tower);
@@ -256,7 +297,20 @@ const lighthouseBeacon = new THREE.Group();
   lamp.position.set(0, 0.35, 0);
   lighthouseBeacon.add(lamp);
   scene.add(lighthouseBeacon);
-  addObstacle(x, z, 2.5);
+  addBuildingWallObstacles(x, z, 1.62, 0.66, 24, 0.34);
+
+  /* Persönliche Einrichtung des Leuchtturmwärters */
+  mesh(boxG(0.82, 0.82, 0.62), mat(0x704b31), -0.74, 0.48, -0.66, tower);
+  mesh(boxG(0.92, 0.12, 0.7), mat(0x95643c), -0.74, 0.92, -0.66, tower);
+  mesh(boxG(0.58, 0.42, 0.06), mat(0x25394b, 0x1b8bb8), -0.74, 1.23, -0.91, tower);
+  mesh(cylG(0.28, 0.3, 0.45, 10), mat(0x536273), 0.48, 0.22, -0.52, tower);
+  mesh(boxG(0.48, 0.1, 0.48), mat(0x7b5636), 0.48, 0.48, -0.52, tower);
+  mesh(boxG(0.62, 0.72, 0.48), mat(0x73513a), -0.88, 0.38, 0.78, tower);
+  mesh(boxG(0.68, 0.12, 0.52), mat(0xb68b55), -0.88, 0.78, 0.78, tower);
+  mesh(cylG(0.11, 0.15, 0.48, 8), mat(0xffbf55, 0xd98228), 0.72, 0.34, 0.74, tower);
+  const warmLamp = new THREE.PointLight(0xffc36b, 0.8, 5, 2);
+  warmLamp.position.set(0.72, 1.1, 0.74);
+  tower.add(warmLamp);
 })();
 
 const crystalGrove = [];
@@ -315,9 +369,13 @@ const AI_HAZARDS = [
 const observatory = new THREE.Group();
 (function buildObservatory() {
   const x = -61, z = -50;
-  const base = mesh(cylG(5.2, 6.4, 1.1, 10), mat(0x667887), x, 0.55, z);
+  const base = mesh(cylG(5.2, 6.4, 0.18, 24), mat(0x667887), x, 0.09, z);
   base.castShadow = true;
-  mesh(cylG(3.7, 4.4, 5.2, 10), mat(0x526576), x, 3.6, z);
+  const roomFloor = mesh(new THREE.CircleGeometry(3.95, 40), mat(0x41586c), x, 0.2, z);
+  roomFloor.rotation.x = -Math.PI / 2;
+  roomFloor.castShadow = false;
+  mesh(new THREE.CylinderGeometry(3.7, 4.4, 6.0, 24, 1, true,
+    Math.PI * 0.75, Math.PI * 1.5), mat(0x526576), x, 3.1, z);
   mesh(new THREE.SphereGeometry(4.1, 18, 12, 0, Math.PI * 2, 0, Math.PI / 2),
     mat(0x829eb2, 0x203c50), x, 6.2, z);
   const ring = mesh(new THREE.TorusGeometry(4.25, 0.22, 8, 32), mat(0x8beaff, 0x42c8ee), x, 6.25, z);
@@ -331,7 +389,30 @@ const observatory = new THREE.Group();
   const star = mesh(sphereG(0.5, 14, 10), mat(0x9eeaff, 0x54d8ff), 0, 0, 0, observatory);
   star.userData.baseY = 0;
   scene.add(observatory);
-  addObstacle(x, z, 6.4);
+  addBuildingWallObstacles(x, z, 4.02, 0.66, 36, 0.52);
+
+  /* Sternwarte: Planetentisch, Teleskop, Kartenpult und Instrumentenregale */
+  const planetTable = new THREE.Group();
+  planetTable.position.set(x - 0.75, 0, z - 0.85);
+  scene.add(planetTable);
+  mesh(cylG(0.72, 0.82, 0.22, 16), mat(0x35485d), 0, 0.92, 0, planetTable);
+  mesh(cylG(0.18, 0.28, 0.88, 10), mat(0x71879b), 0, 0.46, 0, planetTable);
+  mesh(sphereG(0.42, 16, 12), mat(0x8fdfff, 0x2d9ed7), 0, 1.35, 0, planetTable);
+  const planetRing = mesh(new THREE.TorusGeometry(0.62, 0.045, 8, 24), mat(0xffd77d, 0x95651e), 0, 1.35, 0, planetTable);
+  planetRing.rotation.x = Math.PI / 2.8;
+  mesh(boxG(1.5, 0.16, 0.8), mat(0x6a523e), x + 2.1, 0.88, z - 1.8);
+  mesh(boxG(1.25, 1.4, 0.48), mat(0x53697b), x - 2.65, 0.76, z + 1.45);
+  mesh(boxG(1.2, 1.65, 0.45), mat(0x43596d), x + 2.65, 0.88, z + 1.35);
+  const telescope = new THREE.Group();
+  telescope.position.set(x + 1.25, 0.2, z + 1.35);
+  telescope.rotation.z = -0.28;
+  scene.add(telescope);
+  mesh(cylG(0.18, 0.24, 1.7, 12), mat(0x8597a8), 0, 1.1, 0, telescope);
+  mesh(cylG(0.13, 0.18, 1.45, 10), mat(0x263e58), 0, 2.0, 0, telescope).rotation.z = 0.95;
+  mesh(sphereG(0.12, 10, 8), mat(0x8de8ff, 0x3bbae8), 0, 2.55, 0.62, telescope);
+  const observatoryLight = new THREE.PointLight(0x72d9ff, 0.8, 10, 2);
+  observatoryLight.position.set(x, 2.3, z);
+  scene.add(observatoryLight);
 })();
 
 /* Neue Gefahrenzonen: giftiger Sumpf und elektrisches Feld */
@@ -434,4 +515,25 @@ for (let i = 0; i < 20; i++) {
   scene.add(cloud);
   clouds.push(cloud);
 }
+
+const AI_BUILDINGS = [
+  {
+    id: 'lighthouse', name: 'Leuchtturm', insideX: 42, insideZ: 20,
+    exitX: 45.2, exitZ: 20, visitSeconds: 5.5,
+    enterText: 'Ich bin im Leuchtturm! Hier gibt es ein kleines Wärterzimmer.',
+    exitText: 'Zeit, den Leuchtturm wieder zu verlassen.'
+  },
+  {
+    id: 'observatory', name: 'Sternwarte', insideX: -61.7, insideZ: -50,
+    exitX: -55.4, exitZ: -50, visitSeconds: 6.5,
+    enterText: 'Willkommen in der Sternwarte! Der Planetentisch ist faszinierend.',
+    exitText: 'Ich habe die Sternwarte erkundet. Weiter geht es!'
+  },
+  {
+    id: 'ruinArchive', name: 'Ruinenarchiv', insideX: -18.4, insideZ: -14,
+    exitX: -10.5, exitZ: -14, visitSeconds: 6,
+    enterText: 'Ich habe das Ruinenarchiv gefunden! Überall liegen alte Aufzeichnungen.',
+    exitText: 'Das Archiv ist spannend. Ich erkunde draußen weiter.'
+  }
+];
 
