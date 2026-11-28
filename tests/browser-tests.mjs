@@ -56,7 +56,7 @@ try {
     assert.ok(startup.drawCalls < 300, 'Zu viele Draw Calls nach Instancing: ' + startup.drawCalls);
     assert.ok(startup.aiStats.includes('Level'), 'KI-Status wird nicht angezeigt');
     assert.notEqual(startup.minimap.left, 'auto', 'Minikarte ist nicht links positioniert');
-    assert.equal(startup.minimap.right, 'auto', 'Minikarte wird weiterhin rechts verankert');
+    assert.ok(parseFloat(startup.minimap.left) < 30, 'Minikarte liegt nicht am linken Rand');
     assert.ok(startup.rareScaleMax <= 0.68, 'Spezial-Items ragen zu groß aus dem Boden');
     assert.equal(await page.locator('#gamePanel [data-item]').count(), 30, 'Es müssen alle 30 Item-Typen auswählbar sein');
     const worldCatalog = await page.evaluate(() => ({
@@ -164,7 +164,7 @@ try {
     assert.ok(mobile.toolbar, 'Mobile Menüleiste fehlt');
     assert.ok(mobile.minimap, 'Minikarte fehlt');
     assert.notEqual(mobile.minimapLeft, 'auto', 'Mobile Minikarte ist nicht links positioniert');
-    assert.equal(mobile.minimapRight, 'auto', 'Mobile Minikarte wird weiterhin rechts verankert');
+    assert.ok(parseFloat(mobile.minimapLeft) < 20, 'Mobile Minikarte liegt nicht am linken Rand');
 
     const classesBefore = await page.evaluate(() => document.body.className);
     await page.locator('#mobileGameToggle').click();
