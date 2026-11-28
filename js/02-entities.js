@@ -11,6 +11,7 @@ let nextItemId = 1;
 const ai = {
   x: 0, y: 0, z: 0, rotY: 0, air: 0, vy: 0, hover: 0,
   equipment: 'none', coins: 0, thought: 'Erkunde die Insel...', moving: false,
+  thoughtUntil: 0, nextAmbientThoughtAt: 7, lastAmbientThought: '',
   state: 'idle', timer: 1, path: [], pathIndex: 0, targetId: null, goal: null,
   cooldowns: new Map(), memory: new Map(), visitedZones: new Map(), lastZone: '',
   preferences: { coin: 0, beacon: 0, campfire: 0, energy: 0, jumppad: 0, crate: 0, medkit: 0, star: 0, speed: 0, shield: 0 },
