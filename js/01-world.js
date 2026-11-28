@@ -575,13 +575,13 @@ function spotIsFree(x, z, r) {
 /* Bäume und Felsen werden ebenfalls instanziert: deutlich weniger einzelne Mesh-Aufrufe. */
 const treeTrunks = createInstanceBatch(cylG(0.25, 0.4, 1.8, 6), mat(0x7a4e2a), 210, true);
 const treeCanopy = [
-  createInstanceBatch(coneG(1.5, 2, 7), mat(0x2f8f46), 210, true),
-  createInstanceBatch(coneG(1.15, 1.7, 7), mat(0x38a552), 210, true),
-  createInstanceBatch(coneG(0.75, 1.3, 7), mat(0x48bb60), 210, true)
+  createInstanceBatch(coneG(1.5, 2, 7), mat(0x2f8f46), 210, false),
+  createInstanceBatch(coneG(1.15, 1.7, 7), mat(0x38a552), 210, false),
+  createInstanceBatch(coneG(0.75, 1.3, 7), mat(0x48bb60), 210, false)
 ];
 const treeRockLeaves = [
-  createInstanceBatch(rockG(1.35), mat(0x55ad3d), 210, true),
-  createInstanceBatch(rockG(0.9), mat(0x68c04a), 210, true)
+  createInstanceBatch(rockG(1.35), mat(0x55ad3d), 210, false),
+  createInstanceBatch(rockG(0.9), mat(0x68c04a), 210, false)
 ];
 let treeCount = 0;
 for (let tries = 0; tries < 1500 && treeCount < 210; tries++) {
@@ -605,8 +605,8 @@ for (let tries = 0; tries < 1500 && treeCount < 210; tries++) {
   treeCount++;
 }
 const scatteredRockBatches = [
-  createInstanceBatch(rockG(1.1), mat(0x8c9096), 105, true),
-  createInstanceBatch(rockG(1.1), mat(0x777d85), 105, true)
+  createInstanceBatch(rockG(1.1), mat(0x8c9096), 105, false),
+  createInstanceBatch(rockG(1.1), mat(0x777d85), 105, false)
 ];
 let rockCount = 0;
 for (let tries = 0; tries < 1500 && rockCount < 105; tries++) {
