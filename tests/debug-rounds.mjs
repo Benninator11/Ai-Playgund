@@ -103,6 +103,8 @@ round('4/4 – Zielprioritäten und Kartengrenzen', () => {
   assert.match(world, /const ISLAND_R = 150/);
   assert.match(world, /const WALK_R = 146\.5/);
   assert.match(aiCode, /const GRID_HALF = 148/);
+  assert.match(aiCode, /function buildStaticNavigationGrid\(\)/);
+  assert.match(aiCode, /for \(const obstacle of obstacles\)/);
   assert.match(entities, /const items = new Map/);
 
   const start = aiCode.indexOf('const ITEM_UTILITY =');
