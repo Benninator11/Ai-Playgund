@@ -82,6 +82,32 @@
     <button data-item="speed">⚡ Speed-Orb</button>
     <button data-item="shield">🛡 Schild-Orb</button>
   </div>
+  <details class="item-drawer">
+    <summary>Weitere Items (20)</summary>
+    <div class="grid">
+      <button data-item="batteryPack">🔋 Batteriepack</button>
+      <button data-item="heartCrystal">💗 Herz-Kristall</button>
+      <button data-item="megaStar">🌟 Mega-Stern</button>
+      <button data-item="goldChest">🪙 Schatztruhe</button>
+      <button data-item="coinMagnet">🧲 Münzmagnet</button>
+      <button data-item="doubleXP">✨ Doppel-XP</button>
+      <button data-item="jumpBoost">🪽 Sprung-Booster</button>
+      <button data-item="repairDrone">🤖 Reparaturdrohne</button>
+      <button data-item="turboBattery">⚡ Turbo-Batterie</button>
+      <button data-item="sunShard">☀️ Sonnenfragment</button>
+      <button data-item="moonShard">🌙 Mondsplitter</button>
+      <button data-item="luckCharm">🍀 Glücksbringer</button>
+      <button data-item="radarPulse">📡 Radarimpuls</button>
+      <button data-item="teleportRune">🌀 Teleport-Rune</button>
+      <button data-item="frostShield">❄️ Frostschild</button>
+      <button data-item="springCoil">🌀 Sprungfeder</button>
+      <button data-item="mysteryBox">🎁 Mystery-Box</button>
+      <button data-item="emerald">💎 Smaragd</button>
+      <button data-item="energyFlower">🌼 Energieblume</button>
+      <button data-item="timeCrystal">⏳ Zeitkristall</button>
+    </div>
+  </details>
+  <div id="worldItemCount" class="world-item-count">Items auf der Insel: 0</div>
   <h2>KI-Gehirn</h2>
   <select id="aiMode" aria-label="KI-Modus">
     <option value="balanced">Ausgeglichen</option>
@@ -91,10 +117,17 @@
   </select>
   <button id="pauseAIBtn" class="wide">KI pausieren</button>
   <div id="aiStats" class="ai-stats">Level 1 · 0 XP · 0 Münzen</div>
+  <div class="mission-card" aria-live="polite">
+    <div class="mission-heading"><strong id="missionTitle">Expedition startet</strong><span id="missionCompleted">0 erledigt</span></div>
+    <div id="missionText">Sammle Items, erkunde die Insel und analysiere Signale.</div>
+    <div class="mission-track"><div id="missionFill"></div></div>
+    <div id="missionProgress">0 / 5</div>
+  </div>
   <h2>Verwaltung</h2>
   <div class="grid">
     <button id="resetBtn">KI Reset</button>
     <button id="clearBtn">Map leeren</button>
+    <button id="refillItemsBtn" class="wide">Items neu verteilen</button>
     <button id="cameraResetBtn" class="wide">Kamera zentrieren (R)</button>
   </div>
 </div>
