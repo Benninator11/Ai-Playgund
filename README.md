@@ -163,3 +163,10 @@ Dieses Projekt steht unter der [MIT-Lizenz](LICENSE).
 ---
 
 **Entwickelt von [Benninator111](https://github.com/Benninator11).**
+
+
+## Dynamische Insel-Events
+
+Auf der Insel starten automatisch zeitlich begrenzte Ereignisse. Dazu gehören Kristallregen, Schatzjagd, Energiewelle, Sternenpfad und Signaljagd. Jedes Event zeigt Ziel, Fortschritt, Restzeit und Belohnung im Spiele-Menü. Wer das Ziel rechtzeitig erreicht, erhält zusätzliche XP und Münzen. Während eines Events können passende Bonus-Items auf der Insel erscheinen.
+
+Im Multiplayer verwaltet der Host die Events; Status, Fortschritt und Belohnungen werden mit den Clients synchronisiert.

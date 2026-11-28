@@ -123,6 +123,15 @@ round('4/4 – Zielprioritäten und Kartengrenzen', () => {
   assert.match(aiCode, /function seedStarterItems/);
   assert.match(aiCode, /function tickWorldItemSpawns/);
   assert.match(aiCode, /function repopulateWorldItems/);
+  assert.match(aiCode, /const ISLAND_EVENTS = \[/);
+  assert.match(aiCode, /function tickIslandEvent\(dt\)/);
+  assert.match(aiCode, /function recordIslandEventProgress/);
+  assert.match(aiCode, /function recordItemCollected/);
+  assert.match(appCodeForTests, /tickIslandEvent\(step\)/);
+  assert.match(appCodeForTests, /islandEventHud/);
+  assert.match(multiplayerCodeForTests, /islandEvent: getIslandEventSnapshot\(\)/);
+  assert.match(multiplayerCodeForTests, /setRemoteIslandEvent\(data\.islandEvent\)/);
+  assert.match(htmlForItemTests, /id="islandEventHud"/);
   assert.match(appCodeForTests, /seedStarterItems\(\)/);
   assert.match(appCodeForTests, /tickWorldItemSpawns\(step\)/);
   assert.match(multiplayerCodeForTests, /missionIndex: ai\.missionIndex/);

@@ -55,6 +55,7 @@ try {
     assert.ok(startup.instanceMeshes >= 10, 'Instanced nature batches fehlen: ' + JSON.stringify({ count: startup.instanceMeshes, types: startup.instanceTypes, sceneObjects: startup.sceneObjects }));
     assert.ok(startup.drawCalls < 300, 'Zu viele Draw Calls nach Instancing: ' + startup.drawCalls);
     assert.ok(startup.aiStats.includes('Level'), 'KI-Status wird nicht angezeigt');
+    assert.ok(await page.locator('#islandEventHud').count(), 'Insel-Event-HUD fehlt');
     assert.notEqual(startup.minimap.left, 'auto', 'Minikarte ist nicht links positioniert');
     assert.ok(parseFloat(startup.minimap.left) < 30, 'Minikarte liegt nicht am linken Rand');
     assert.ok(startup.rareScaleMax <= 0.68, 'Spezial-Items ragen zu groß aus dem Boden');
@@ -70,6 +71,25 @@ try {
     assert.equal(worldCatalog.uniqueSpecials, 20, '20 Spezialtypen fehlen');
     assert.equal(worldCatalog.placedSpecials, 20, 'Nicht alle neuen Items wurden beim Start gespawnt');
     assert.ok(worldCatalog.mission, 'Expedition-Aufgabe fehlt');
+    const eventStart = await page.evaluate(() => {
+      islandEventState.nextIn = 0;
+      tickIslandEvent(0.01);
+      return getIslandEventSnapshot();
+    });
+    assert.equal(eventStart.state, 'active', 'Insel-Event startet nicht');
+    assert.ok(eventStart.title && eventStart.target > 0, 'Event-Ziel wird nicht bereitgestellt');
+    const eventResult = await page.evaluate(() => {
+      const event = ISLAND_EVENTS[islandEventState.index];
+      recordIslandEventProgress(event.objective, event.target);
+      return getIslandEventSnapshot();
+    });
+    assert.equal(eventResult.state, 'success', 'Event-Ziel löst keine Belohnung aus');
+    assert.equal(eventResult.completed, 1, 'Event-Abschluss wird nicht gezählt');
+    const eventSnapshot = await page.evaluate(() => {
+      setRemoteIslandEvent(getIslandEventSnapshot());
+      return getIslandEventStatus();
+    });
+    assert.equal(eventSnapshot.state, 'success', 'Event-Synchronisierung kann Status nicht darstellen');
     const modelChecks = await page.evaluate(() => NEW_ITEM_TYPES.map((type,index) => {
       const item = createItem(9000 + index, type, 80 + (index % 5) * 2.3, -45 + Math.floor(index / 5) * 2.3);
       const valid = !!item.mesh.userData.rareItem && item.mesh.userData.rareItem.children.length > 0;
@@ -163,6 +183,7 @@ try {
     assert.ok(mobile.touchControls, 'Touch-Steuerung ist nicht sichtbar');
     assert.ok(mobile.toolbar, 'Mobile Menüleiste fehlt');
     assert.ok(mobile.minimap, 'Minikarte fehlt');
+    assert.ok(await page.locator('#islandEventHud').count(), 'Event-HUD fehlt auf Mobile');
     assert.notEqual(mobile.minimapLeft, 'auto', 'Mobile Minikarte ist nicht links positioniert');
     assert.ok(parseFloat(mobile.minimapLeft) < 20, 'Mobile Minikarte liegt nicht am linken Rand');
 

@@ -327,7 +327,10 @@ function rememberCurrentZone() {
   ai.lastZone = key;
   const previous = ai.visitedZones.get(key) || { visits: 0, lastSeen: 0 };
   ai.visitedZones.set(key, { visits: previous.visits + 1, lastSeen: ai.simTime });
-  if (!previous.visits) recordMissionProgress('explore', 1);
+  if (!previous.visits) {
+    recordMissionProgress('explore', 1);
+    recordIslandEventProgress('explore', 1);
+  }
   if (ai.visitedZones.size > 180) {
     const oldest = Array.from(ai.visitedZones.entries()).sort((a, b) => a[1].lastSeen - b[1].lastSeen)[0];
     if (oldest) ai.visitedZones.delete(oldest[0]);
@@ -485,6 +488,151 @@ function recordMissionProgress(event, amount) {
 function updateMissionProgress(dt) {
   const mission = AI_MISSIONS[ai.missionIndex % AI_MISSIONS.length];
   if (mission && mission.event === 'survive' && ai.health > 0) recordMissionProgress('survive', dt);
+}
+
+/* Zeitlich begrenzte Insel-Events bringen wechselnde Ziele und Bonus-Items. */
+const ISLAND_EVENTS = [
+  { id: 'crystalRain', title: 'Kristallregen', description: 'Sammle 3 seltene Spezial-Items', objective: 'rare', target: 3, duration: 48, rewardXP: 45, rewardCoins: 6, spawnPool: ['emerald','sunShard','moonShard','megaStar','timeCrystal'] },
+  { id: 'treasureRush', title: 'Schatzjagd', description: 'Sammle 5 Items auf der Insel', objective: 'collect', target: 5, duration: 48, rewardXP: 38, rewardCoins: 10, spawnPool: ['coin','goldChest','mysteryBox','coin'] },
+  { id: 'energyWave', title: 'Energiewelle', description: 'Sammle 3 Energie-Items', objective: 'energy', target: 3, duration: 48, rewardXP: 42, rewardCoins: 6, spawnPool: ['energy','batteryPack','energyFlower','turboBattery'] },
+  { id: 'explorerTrail', title: 'Sternenpfad', description: 'Erkunde 3 neue Inselgebiete', objective: 'explore', target: 3, duration: 52, rewardXP: 50, rewardCoins: 7, spawnPool: ['star','radarPulse','doubleXP'] },
+  { id: 'signalHunt', title: 'Signaljagd', description: 'Analysiere 2 Signal-Beacons', objective: 'beacon', target: 2, duration: 52, rewardXP: 48, rewardCoins: 8, spawnPool: ['beacon','beacon','radarPulse'] }
+];
+const islandEventState = {
+  index: -1, active: false, remaining: 0, nextIn: 14, progress: 0,
+  completed: 0, spawned: 0, spawnTimer: 0, feedbackTimer: 0,
+  feedback: '', success: false
+};
+let remoteIslandEvent = null;
+
+function getIslandEventStatus() {
+  if (remoteIslandEvent) return remoteIslandEvent;
+  const event = ISLAND_EVENTS[islandEventState.index];
+  if (islandEventState.active && event) {
+    return {
+      state: 'active', id: event.id, title: event.title, description: event.description,
+      progress: Math.min(event.target, islandEventState.progress), target: event.target,
+      percent: clamp(islandEventState.progress / event.target * 100, 0, 100),
+      remaining: Math.max(0, islandEventState.remaining), nextIn: 0,
+      rewardXP: event.rewardXP, rewardCoins: event.rewardCoins, completed: islandEventState.completed
+    };
+  }
+  if (islandEventState.feedbackTimer > 0 && event) {
+    return {
+      state: islandEventState.success ? 'success' : 'failed', id: event.id, title: event.title,
+      description: islandEventState.feedback, progress: Math.min(event.target, islandEventState.progress),
+      target: event.target, percent: clamp(islandEventState.progress / event.target * 100, 0, 100),
+      remaining: 0, nextIn: Math.max(0, islandEventState.nextIn),
+      rewardXP: event.rewardXP, rewardCoins: event.rewardCoins, completed: islandEventState.completed
+    };
+  }
+  return {
+    state: 'waiting', id: '', title: 'Nächstes Insel-Event',
+    description: 'Ein neues Ereignis wartet auf dich.', progress: 0, target: 1,
+    percent: 0, remaining: 0, nextIn: Math.max(0, islandEventState.nextIn),
+    rewardXP: 0, rewardCoins: 0, completed: islandEventState.completed
+  };
+}
+
+function getIslandEventSnapshot() {
+  const status = getIslandEventStatus();
+  return {
+    state: status.state, id: status.id, title: status.title, description: status.description,
+    progress: status.progress, target: status.target, percent: status.percent,
+    remaining: status.remaining, nextIn: status.nextIn,
+    rewardXP: status.rewardXP, rewardCoins: status.rewardCoins, completed: status.completed
+  };
+}
+
+function setRemoteIslandEvent(data) {
+  if (!data || typeof data !== 'object') {
+    remoteIslandEvent = null;
+    return;
+  }
+  const states = ['active', 'waiting', 'success', 'failed'];
+  remoteIslandEvent = {
+    state: states.includes(data.state) ? data.state : 'waiting',
+    id: typeof data.id === 'string' ? data.id.slice(0, 40) : '',
+    title: typeof data.title === 'string' ? data.title.slice(0, 60) : 'Insel-Event',
+    description: typeof data.description === 'string' ? data.description.slice(0, 120) : '',
+    progress: isNum(data.progress) ? Math.max(0, data.progress) : 0,
+    target: isNum(data.target) ? Math.max(1, data.target) : 1,
+    percent: isNum(data.percent) ? clamp(data.percent, 0, 100) : 0,
+    remaining: isNum(data.remaining) ? Math.max(0, data.remaining) : 0,
+    nextIn: isNum(data.nextIn) ? Math.max(0, data.nextIn) : 0,
+    rewardXP: isNum(data.rewardXP) ? Math.max(0, data.rewardXP) : 0,
+    rewardCoins: isNum(data.rewardCoins) ? Math.max(0, data.rewardCoins) : 0,
+    completed: isNum(data.completed) ? Math.max(0, data.completed) : 0
+  };
+}
+
+function startIslandEvent() {
+  islandEventState.index = (islandEventState.index + 1) % ISLAND_EVENTS.length;
+  const event = ISLAND_EVENTS[islandEventState.index];
+  islandEventState.active = true;
+  islandEventState.remaining = event.duration;
+  islandEventState.progress = 0;
+  islandEventState.spawned = 0;
+  islandEventState.spawnTimer = 1.5;
+  islandEventState.feedback = '';
+  islandEventState.feedbackTimer = 0;
+  islandEventState.success = false;
+  think('Insel-Event gestartet: ' + event.title + '! ' + event.description + '.');
+}
+
+function recordIslandEventProgress(objective, amount) {
+  if (!islandEventState.active) return;
+  const event = ISLAND_EVENTS[islandEventState.index];
+  if (!event || event.objective !== objective) return;
+  islandEventState.progress += Math.max(0, Number(amount) || 1);
+  if (islandEventState.progress + 0.0001 < event.target) return;
+  islandEventState.progress = event.target;
+  islandEventState.active = false;
+  islandEventState.success = true;
+  islandEventState.completed++;
+  islandEventState.feedback = 'Geschafft! +' + event.rewardXP + ' XP und +' + event.rewardCoins + ' Münzen.';
+  islandEventState.feedbackTimer = 8;
+  islandEventState.nextIn = 22;
+  awardAIExperience(event.rewardXP);
+  ai.coins += event.rewardCoins;
+  think('Event geschafft: ' + event.title + '! ' + islandEventState.feedback);
+}
+
+function tickIslandEvent(dt) {
+  if (!isAuthority()) return;
+  if (islandEventState.active) {
+    islandEventState.remaining = Math.max(0, islandEventState.remaining - dt);
+    islandEventState.spawnTimer -= dt;
+    const event = ISLAND_EVENTS[islandEventState.index];
+    if (event && islandEventState.spawnTimer <= 0 && islandEventState.spawned < 5 &&
+        worldItemSpawningEnabled && items.size < WORLD_ITEM_TARGET) {
+      const type = event.spawnPool[Math.floor(Math.random() * event.spawnPool.length)];
+      if (spawnWorldItem(type)) islandEventState.spawned++;
+      islandEventState.spawnTimer = 8 + Math.random() * 2;
+    }
+    if (islandEventState.remaining <= 0 && islandEventState.active) {
+      islandEventState.active = false;
+      islandEventState.success = false;
+      islandEventState.feedback = 'Zeit abgelaufen. Das nächste Event kommt bald.';
+      islandEventState.feedbackTimer = 7;
+      islandEventState.nextIn = 22;
+      think('Das Event ' + (event ? event.title : '') + ' ist vorbei. Beim nächsten Mal klappt es!');
+    }
+    return;
+  }
+  if (islandEventState.feedbackTimer > 0) islandEventState.feedbackTimer = Math.max(0, islandEventState.feedbackTimer - dt);
+  islandEventState.nextIn = Math.max(0, islandEventState.nextIn - dt);
+  if (islandEventState.nextIn <= 0) startIslandEvent();
+}
+
+function recordItemCollected(type) {
+  const missionEvent = 'collect';
+  recordMissionProgress(missionEvent, 1);
+  recordIslandEventProgress('collect', 1);
+  if (NEW_ITEM_TYPES.includes(type)) recordIslandEventProgress('rare', 1);
+  if (['energy', 'batteryPack', 'repairDrone', 'turboBattery', 'sunShard', 'energyFlower'].includes(type)) {
+    recordIslandEventProgress('energy', 1);
+  }
 }
 
 /* Die Welt startet mit allen Item-Arten und füllt eingesammelte Objekte langsam nach. */
@@ -648,7 +796,7 @@ function rewardPreference(type, amount) {
 function collectCoin(item) {
   ai.coins += ai.luckCharmUntil > ai.simTime ? 2 : 1;
   awardAIExperience(5);
-  recordMissionProgress('collect', 1);
+  recordItemCollected(item.type);
   rewardPreference('coin', 0.35);
   ai.memory.set(item.id, { visits: 1, lastVisit: ai.simTime });
   for (let i = 0; i < 16; i++) spawnParticle(item.x, ai.y + 1, item.z, 0xffd23f, 1 + Math.random() * 2, 0.8);
@@ -728,7 +876,7 @@ function collectSpecialItem(item) {
       ai.slowTimeUntil = ai.simTime + 20; message = 'Zeitkristall aktiv! Gefahren richten 20 Sekunden weniger Schaden an.'; break;
   }
   rewardPreference(item.type, 0.4);
-  recordMissionProgress('collect', 1);
+  recordItemCollected(item.type);
   const colors = {
     batteryPack:0x54e5ae,heartCrystal:0xff5478,megaStar:0xffe26b,goldChest:0xe4aa37,coinMagnet:0xf05a62,
     doubleXP:0xc58bff,jumpBoost:0xb58aff,repairDrone:0x71e9d1,turboBattery:0x5de5ff,sunShard:0xffc94f,
@@ -774,7 +922,7 @@ function tryInteract(item) {
     awardAIExperience(6);
     rewardPreference('energy', 0.45);
     for (let i = 0; i < 14; i++) spawnParticle(item.x, 1.2, item.z, 0x72ffc4, 1 + Math.random() * 1.8, 0.8);
-    recordMissionProgress('collect', 1);
+    recordItemCollected(item.type);
     removeItem(item.id);
     startIdle(0.8, 'Energie aufgeladen! +6 XP.');
     return true;
@@ -784,7 +932,7 @@ function tryInteract(item) {
     awardAIExperience(3);
     rewardPreference('medkit', 0.4);
     for (let i = 0; i < 16; i++) spawnParticle(item.x, 1.1, item.z, 0xff617c, 1 + Math.random() * 1.7, 0.9);
-    recordMissionProgress('collect', 1);
+    recordItemCollected(item.type);
     removeItem(item.id);
     startIdle(0.8, 'Medkit eingesammelt! Gesundheit wiederhergestellt.');
     return true;
@@ -793,7 +941,7 @@ function tryInteract(item) {
     awardAIExperience(12);
     rewardPreference('star', 0.35);
     for (let i = 0; i < 18; i++) spawnParticle(item.x, 1.4, item.z, 0xffe26b, 1 + Math.random() * 2, 1);
-    recordMissionProgress('collect', 1);
+    recordItemCollected(item.type);
     removeItem(item.id);
     startIdle(0.8, '+12 XP! Ein Stern für meine Sammlung.');
     return true;
@@ -803,7 +951,7 @@ function tryInteract(item) {
     awardAIExperience(2);
     rewardPreference('speed', 0.3);
     for (let i = 0; i < 14; i++) spawnParticle(item.x, 1.1, item.z, 0x5de5ff, 1 + Math.random() * 2, 0.8);
-    recordMissionProgress('collect', 1);
+    recordItemCollected(item.type);
     removeItem(item.id);
     startIdle(0.6, 'Speed-Boost aktiv! Ich bin 12 Sekunden schneller.');
     return true;
@@ -814,7 +962,7 @@ function tryInteract(item) {
     ai.health = Math.min(AI_MAX_HEALTH, ai.health + 8);
     rewardPreference('shield', 0.35);
     for (let i = 0; i < 16; i++) spawnParticle(item.x, 1.1, item.z, 0x78aaff, 1 + Math.random() * 2, 0.9);
-    recordMissionProgress('collect', 1);
+    recordItemCollected(item.type);
     removeItem(item.id);
     startIdle(0.6, 'Schild aktiviert! 15 Sekunden Schutz.');
     return true;
@@ -826,6 +974,7 @@ function tryInteract(item) {
     const memory = ai.memory.get(item.id) || { visits: 0, lastVisit: 0 };
     ai.memory.set(item.id, { visits: memory.visits + 1, lastVisit: ai.simTime });
     recordMissionProgress('beacon', 1);
+    recordIslandEventProgress('beacon', 1);
     startIdle(2.4, 'Signal analysiert! +10 XP.');
     ai.state = 'inspect';
     ai.targetId = item.id;

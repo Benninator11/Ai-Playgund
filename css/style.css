@@ -400,3 +400,54 @@ body.nohud #aiHealthHud { display: none; }
 .mission-track { height: 6px; margin-top: 7px; border-radius: 99px; overflow: hidden; background: rgba(255,255,255,.14); }
 .mission-track > div { height: 100%; width: 0; border-radius: inherit; background: linear-gradient(90deg, #53d7b4, #83d6ff); transition: width .25s ease; }
 #missionProgress { margin-top: 4px; text-align: right; color: #bcd5e5; font-variant-numeric: tabular-nums; }
+
+
+/* Rotating island events: timed objectives and co-op synced progress. */
+.island-event-card {
+  margin-top: 8px;
+  padding: 9px;
+  border: 1px solid rgba(198, 165, 255, .3);
+  border-radius: 11px;
+  background: linear-gradient(135deg, rgba(91, 62, 132, .42), rgba(20, 33, 56, .64));
+  color: #f0e9ff;
+  font-size: 11px;
+  line-height: 1.4;
+  transition: border-color .2s ease, background .2s ease;
+}
+.event-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 5px;
+  color: #d3b9ff;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .08em;
+}
+.event-heading strong {
+  color: #fff;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
+#islandEventTitle { display: block; color: #fff; font-size: 12px; margin-bottom: 3px; }
+#islandEventDescription { color: #d8d1e8; }
+.event-track {
+  height: 6px;
+  margin-top: 7px;
+  border-radius: 99px;
+  overflow: hidden;
+  background: rgba(255,255,255,.14);
+}
+.event-track > div {
+  height: 100%;
+  width: 0;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #aa82ff, #65d8ff);
+  transition: width .25s ease;
+}
+#islandEventProgress { min-height: 12px; margin-top: 4px; text-align: right; color: #c9b8e8; font-variant-numeric: tabular-nums; }
+.island-event-card[data-state="active"] { border-color: rgba(167, 224, 255, .6); }
+.island-event-card[data-state="success"] { border-color: rgba(104, 234, 176, .62); background: linear-gradient(135deg, rgba(34, 111, 87, .4), rgba(20, 47, 56, .66)); }
+.island-event-card[data-state="failed"] { border-color: rgba(255, 190, 130, .45); }

@@ -231,6 +231,34 @@ function updateAIStats() {
   if (missionFill) missionFill.style.width = missionStatus.percent + '%';
   if (missionProgress) missionProgress.textContent = missionStatus.progress + ' / ' + missionStatus.target;
   if (missionCompleted) missionCompleted.textContent = ai.missionCompleted + ' erledigt';
+
+  const eventStatus = getIslandEventStatus();
+  const eventCard = document.getElementById('islandEventHud');
+  const eventStateLabel = document.getElementById('islandEventState');
+  const eventTimer = document.getElementById('islandEventTimer');
+  const eventTitle = document.getElementById('islandEventTitle');
+  const eventDescription = document.getElementById('islandEventDescription');
+  const eventFill = document.getElementById('islandEventFill');
+  const eventProgress = document.getElementById('islandEventProgress');
+  if (eventCard) {
+    eventCard.dataset.state = eventStatus.state;
+    if (eventStateLabel) eventStateLabel.textContent =
+      eventStatus.state === 'active' ? 'EVENT AKTIV' :
+      eventStatus.state === 'success' ? 'GESCHAFFT' :
+      eventStatus.state === 'failed' ? 'BEENDET' : 'NÄCHSTES EVENT';
+    if (eventTimer) eventTimer.textContent = eventStatus.state === 'active'
+      ? Math.ceil(eventStatus.remaining) + ' s'
+      : Math.ceil(eventStatus.nextIn) + ' s';
+    if (eventTitle) eventTitle.textContent = eventStatus.title;
+    if (eventDescription) eventDescription.textContent = eventStatus.description +
+      (eventStatus.state === 'active'
+        ? ' · Belohnung: +' + eventStatus.rewardXP + ' XP, +' + eventStatus.rewardCoins + ' Münzen'
+        : eventStatus.state === 'success' ? ' · Belohnung erhalten' : '');
+    if (eventFill) eventFill.style.width = eventStatus.percent + '%';
+    if (eventProgress) eventProgress.textContent = eventStatus.state === 'active'
+      ? eventStatus.progress + ' / ' + eventStatus.target
+      : eventStatus.state === 'success' ? eventStatus.completed + ' Events geschafft' : '';
+  }
 }
 
 /* ===================== Hauptschleifen ===================== */
@@ -244,6 +272,7 @@ function advanceSimulation() {
     const step = Math.min(elapsed, 1 / 30);
     updateAI(step);
     tickWorldItemSpawns(step);
+    tickIslandEvent(step);
     elapsed -= step;
   }
 }
