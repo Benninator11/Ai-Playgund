@@ -213,6 +213,28 @@ function explorationScore(x, z) {
 }
 
 function startExplore() {
+  const buildingCandidates = AI_BUILDINGS.map(building => {
+    const history = ai.buildingVisits.get(building.id);
+    const distance = dist2d(ai.x, ai.z, building.insideX, building.insideZ);
+    const novelty = history ? Math.min(24, (ai.simTime - history.lastVisit) * 0.035) - history.visits * 18 : 85;
+    return { building: building, score: novelty - distance * 0.16 + Math.random() * 3 };
+  }).sort((a, b) => b.score - a.score);
+  const hasUnvisitedBuilding = buildingCandidates.some(entry => !ai.buildingVisits.has(entry.building.id));
+  const buildingChance = hasUnvisitedBuilding ? 0.68 : 0.28;
+
+  if (buildingCandidates.length && Math.random() < buildingChance) {
+    for (const entry of buildingCandidates) {
+      const building = entry.building;
+      if (!setPath(building.insideX, building.insideZ, null)) continue;
+      ai.currentBuildingId = building.id;
+      ai.targetId = null;
+      ai.state = 'approachBuilding';
+      ai.decisions++;
+      think('Ich möchte das Gebäude ' + building.name + ' von innen erkunden.');
+      return;
+    }
+  }
+
   const candidates = [];
   for (let tries = 0; tries < 70; tries++) {
     const angle = Math.random() * Math.PI * 2;
@@ -551,6 +573,7 @@ function updateAIHealth(dt) {
     ai.speedBoostUntil = 0;
     ai.currentHazard = '';
     ai.hazardEscapeTimer = 0;
+    ai.currentBuildingId = '';
     startIdle(1.5, 'Neustart in der Inselmitte. Gesundheit: 50 HP.');
   }
 }
@@ -585,7 +608,7 @@ function updateAI(dt) {
       for (let i = 0; i < 12; i++) spawnParticle(ai.x, ai.y + 0.2, ai.z, 0xffffff, 0.8, 0.5);
       startIdle(1, 'Was für ein Sprung!');
     }
-  } else {
+  } else if (!['approachBuilding', 'insideBuilding', 'exitBuilding'].includes(ai.state)) {
     /* Münzen und Sprungpads wirken auch, wenn die KI zufällig darüberläuft */
     for (const it of Array.from(items.values())) {
       if (tryInteract(it)) break;
@@ -610,6 +633,59 @@ function updateAI(dt) {
   } else if (ai.state === 'inspect') {
     ai.timer -= dt;
     if (ai.timer <= 0) startIdle(0.6, 'Das Signal ist gespeichert. Weiter erkunden!');
+  } else if (ai.state === 'approachBuilding') {
+    const building = AI_BUILDINGS.find(entry => entry.id === ai.currentBuildingId);
+    if (!building) {
+      ai.currentBuildingId = '';
+      startIdle(0.5, 'Ich suche ein anderes Ziel.');
+    } else {
+      followPath(dt);
+      if (ai.path.length && ai.pathIndex >= ai.path.length) {
+        ai.state = 'insideBuilding';
+        ai.path = [];
+        ai.pathIndex = 0;
+        ai.timer = building.visitSeconds;
+        ai.moving = false;
+        ai.xp += 2;
+        think(building.enterText);
+        for (let i = 0; i < 8; i++) {
+          spawnParticle(ai.x, ai.y + 1.2, ai.z, 0x8deaff, 0.7 + Math.random(), 0.75);
+        }
+      }
+    }
+  } else if (ai.state === 'insideBuilding') {
+    const building = AI_BUILDINGS.find(entry => entry.id === ai.currentBuildingId);
+    ai.moving = false;
+    ai.timer -= dt;
+    if (ai.timer <= 0) {
+      if (building && setPath(building.exitX, building.exitZ, null)) {
+        ai.state = 'exitBuilding';
+        think(building.exitText);
+      } else {
+        const previous = building && ai.buildingVisits.get(building.id);
+        if (building) ai.buildingVisits.set(building.id, {
+          visits: (previous ? previous.visits : 0) + 1, lastVisit: ai.simTime
+        });
+        ai.currentBuildingId = '';
+        startIdle(0.8, 'Ich verlasse das Gebäude wieder.');
+      }
+    }
+  } else if (ai.state === 'exitBuilding') {
+    const building = AI_BUILDINGS.find(entry => entry.id === ai.currentBuildingId);
+    if (!building) {
+      ai.currentBuildingId = '';
+      startIdle(0.5);
+    } else {
+      followPath(dt);
+      if (ai.path.length && ai.pathIndex >= ai.path.length) {
+        const previous = ai.buildingVisits.get(building.id);
+        ai.buildingVisits.set(building.id, {
+          visits: (previous ? previous.visits : 0) + 1, lastVisit: ai.simTime
+        });
+        ai.currentBuildingId = '';
+        startIdle(1.1, 'Ich bin wieder draußen. Weiter geht die Erkundung!');
+      }
+    }
   } else if (ai.state === 'wonder') {
     ai.timer -= dt;
     if (ai.timer <= 0) walkAroundCrate(items.get(ai.targetId));
@@ -689,6 +765,8 @@ function resetAI() {
   ai.heatNoticeTimer = 0;
   ai.currentHazard = '';
   ai.hazardEscapeTimer = 0;
+  ai.currentBuildingId = '';
+  ai.buildingVisits.clear();
   ai.preferences = { coin: 0, beacon: 0, campfire: 0, energy: 0, jumppad: 0, crate: 0, medkit: 0, star: 0, speed: 0, shield: 0 };
   ai.visitedZones.clear();
   startIdle(1.5, 'Zurück in der Inselmitte!');
