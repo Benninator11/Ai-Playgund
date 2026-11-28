@@ -220,6 +220,7 @@ function startExplore() {
     const x = Math.cos(angle) * radius;
     const z = Math.sin(angle) * radius;
     if (dist2d(x, z, ai.x, ai.z) < 9 || !walkable(x, z, null)) continue;
+    if (AI_HAZARDS.some(h => dist2d(x, z, h.x, h.z) < h.radius + 3.5)) continue;
     candidates.push({ x: x, z: z, score: explorationScore(x, z) });
   }
   candidates.sort((a, b) => b.score - a.score);
@@ -487,17 +488,51 @@ function followPath(dt) {
   }
 }
 
+function escapeHazard(hazard) {
+  const baseAngle = Math.atan2(ai.z - hazard.z, ai.x - hazard.x);
+  const candidates = [];
+  for (let i = 0; i < 16; i++) {
+    const angle = baseAngle + (i / 16) * Math.PI * 2;
+    const distance = hazard.radius + 3.2;
+    const x = clamp(hazard.x + Math.cos(angle) * distance, -WALK_R + 1, WALK_R - 1);
+    const z = clamp(hazard.z + Math.sin(angle) * distance, -WALK_R + 1, WALK_R - 1);
+    if (dist2d(x, z, hazard.x, hazard.z) > hazard.radius + 1.2 && walkable(x, z, null)) {
+      candidates.push({ x: x, z: z, distance: dist2d(ai.x, ai.z, x, z) });
+    }
+  }
+  candidates.sort((a, b) => a.distance - b.distance);
+  for (const point of candidates) {
+    if (!setPath(point.x, point.z, null)) continue;
+    ai.state = 'detour';
+    ai.targetId = null;
+    think('Achtung: ' + hazard.name + '! Ich suche einen sicheren Weg.');
+    return true;
+  }
+  return false;
+}
+
 function updateAIHealth(dt) {
   ai.shieldActive = ai.shieldUntil > ai.simTime;
-  const nearVolcano = ai.air < 0.7 && dist2d(ai.x, ai.z, 24, 68) < 13.2;
-  if (nearVolcano && !ai.shieldActive) {
-    ai.health = Math.max(0, ai.health - dt * 20);
-    if (ai.health < 65 && ai.heatNoticeTimer <= 0) {
-      think('Das Vulkanplateau ist heiß! Ich sollte Abstand halten.');
-      ai.heatNoticeTimer = 4;
+  const hazard = ai.air < 0.7
+    ? AI_HAZARDS.find(zone => dist2d(ai.x, ai.z, zone.x, zone.z) < zone.radius)
+    : null;
+  const enteredHazard = !!hazard && ai.currentHazard !== hazard.id;
+  ai.currentHazard = hazard ? hazard.id : '';
+
+  if (hazard && !ai.shieldActive) {
+    ai.health = Math.max(0, ai.health - dt * hazard.damage);
+    if (ai.heatNoticeTimer <= 0) {
+      think('Achtung: ' + hazard.name + '! Ich nehme Schaden.');
+      ai.heatNoticeTimer = 3.5;
+    }
+    ai.hazardEscapeTimer = Math.max(0, ai.hazardEscapeTimer - dt);
+    if (enteredHazard || (ai.hazardEscapeTimer <= 0 && ai.state !== 'detour')) {
+      escapeHazard(hazard);
+      ai.hazardEscapeTimer = 1.2;
     }
   } else {
     ai.health = Math.min(AI_MAX_HEALTH, ai.health + dt * 1.4);
+    ai.hazardEscapeTimer = 0;
   }
 
   if (ai.health <= 0) {
@@ -514,6 +549,8 @@ function updateAIHealth(dt) {
     ai.shieldUntil = 0;
     ai.shieldActive = false;
     ai.speedBoostUntil = 0;
+    ai.currentHazard = '';
+    ai.hazardEscapeTimer = 0;
     startIdle(1.5, 'Neustart in der Inselmitte. Gesundheit: 50 HP.');
   }
 }
@@ -650,6 +687,8 @@ function resetAI() {
   ai.shieldActive = false;
   ai.speedBoostUntil = 0;
   ai.heatNoticeTimer = 0;
+  ai.currentHazard = '';
+  ai.hazardEscapeTimer = 0;
   ai.preferences = { coin: 0, beacon: 0, campfire: 0, energy: 0, jumppad: 0, crate: 0, medkit: 0, star: 0, speed: 0, shield: 0 };
   ai.visitedZones.clear();
   startIdle(1.5, 'Zurück in der Inselmitte!');
