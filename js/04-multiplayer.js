@@ -70,7 +70,8 @@ const $ = id => document.getElementById(id);
 const ui = {
   name: $('nameInput'), host: $('hostBtn'), hostBox: $('hostBox'), hostId: $('hostIdOut'), copy: $('copyBtn'),
   join: $('joinInput'), joinBtn: $('joinBtn'), leave: $('leaveBtn'), status: $('status'), list: $('playerList'),
-  bubble: $('bubble'), bubbleText: $('bubbleText'), bubbleCoins: $('bubbleCoins'), toast: $('toast')
+  bubble: $('bubble'), bubbleText: $('bubbleText'), bubbleCoins: $('bubbleCoins'), toast: $('toast'),
+  aiMode: $('aiMode'), pauseAI: $('pauseAIBtn'), aiStats: $('aiStats')
 };
 
 let myName = 'Spieler-' + Math.floor(100 + Math.random() * 900);
@@ -108,6 +109,10 @@ function markActive(selector, key, value) {
   document.querySelectorAll(selector).forEach(b => b.classList.toggle('active', b.dataset[key] === value));
 }
 function updateEquipButtons() { markActive('[data-equip]', 'equip', ai.equipment); }
+function updateAIControls() {
+  if (ui.aiMode) ui.aiMode.value = ai.mode;
+  if (ui.pauseAI) ui.pauseAI.textContent = ai.paused ? 'KI fortsetzen' : 'KI pausieren';
+}
 
 /* ===================== Multiplayer (PeerJS) ===================== */
 const net = {
@@ -282,6 +287,10 @@ function handleClientMessage(entry, data) {
     resetAI();
   } else if (data.type === 'CLEAR_ITEMS') {
     clearMap();
+  } else if (data.type === 'SET_AI_MODE') {
+    setAIMode(data.mode);
+  } else if (data.type === 'TOGGLE_AI_PAUSE') {
+    setAIPaused(!ai.paused);
   }
 }
 
@@ -371,6 +380,10 @@ function applySync(data) {
   ai.thought = String(data.thought).slice(0, 120);
   ai.coins = isNum(data.coins) ? data.coins : 0;
   ai.moving = !!k.moving;
+  if (AI_MODES.includes(k.mode)) ai.mode = k.mode;
+  if (typeof k.paused === 'boolean') ai.paused = k.paused;
+  if (isNum(k.xp)) ai.xp = k.xp;
+  updateAIControls();
   if (EQUIPMENT.includes(data.equipment) && ai.equipment !== data.equipment) {
     ai.equipment = data.equipment;
     updateEquipButtons();
@@ -427,7 +440,7 @@ function broadcastState() {
     }
   });
   const aiState = { x: round2(ai.x), y: round2(ai.y), z: round2(ai.z), rotY: round2(ai.rotY),
-    air: round2(ai.air), moving: ai.moving };
+    air: round2(ai.air), moving: ai.moving, mode: ai.mode, paused: ai.paused, xp: ai.xp };
   net.connections.forEach(c => {
     const players = {};
     everyone.forEach(p => {
