@@ -136,6 +136,8 @@ function buildRareItemVisual(root, type) {
     const clockRing = mesh(new THREE.TorusGeometry(0.82, 0.055, 7, 28), mat(0xffe4a6), 0, 1.08, 0, group);
     clockRing.rotation.y = Math.PI / 2;
   }
+  group.scale.setScalar(0.64);
+  group.position.y = -0.15;
   return group;
 }
 
@@ -143,7 +145,7 @@ function buildItemMesh(type) {
   const g = new THREE.Group();
   if (type === 'coin') {
     const spin = new THREE.Group();
-    spin.position.y = 0.85;
+    spin.position.y = 0.5;
     g.add(spin);
     const disc = mesh(cylG(0.5, 0.5, 0.12, 18), mat(0xffcc22, 0x6b4a00), 0, 0, 0, spin);
     disc.rotation.x = Math.PI / 2;
@@ -152,7 +154,7 @@ function buildItemMesh(type) {
   } else if (type === 'jumppad') {
     mesh(cylG(1, 1.15, 0.22, 16), mat(0x343a4a), 0, 0.12, 0, g);
     const top = mesh(cylG(0.75, 0.75, 0.14, 16), mat(0xb04dff, 0x4b1180), 0, 0.28, 0, g);
-    const arrow = mesh(coneG(0.35, 0.5, 4), mat(0xffffff, 0x8855cc), 0, 0.9, 0, g);
+    const arrow = mesh(coneG(0.35, 0.5, 4), mat(0xffffff, 0x8855cc), 0, 0.62, 0, g);
     g.userData.top = top;
     g.userData.arrow = arrow;
   } else if (type === 'campfire') {
@@ -174,17 +176,17 @@ function buildItemMesh(type) {
     g.userData.flames = flames;
   } else if (type === 'beacon') {
     mesh(cylG(0.7, 0.9, 0.24, 12), mat(0x283c55), 0, 0.12, 0, g);
-    mesh(cylG(0.12, 0.16, 1.35, 8), mat(0x6b8297), 0, 0.82, 0, g);
-    const orb = mesh(sphereG(0.36, 16, 12), mat(0x66f2ff, 0x3bddeb), 0, 1.65, 0, g);
-    const ring = mesh(new THREE.TorusGeometry(0.68, 0.07, 8, 24), mat(0x9bfbff, 0x4bdcea), 0, 1.3, 0, g);
+    mesh(cylG(0.12, 0.16, 0.95, 8), mat(0x6b8297), 0, 0.62, 0, g);
+    const orb = mesh(sphereG(0.36, 16, 12), mat(0x66f2ff, 0x3bddeb), 0, 1.2, 0, g);
+    const ring = mesh(new THREE.TorusGeometry(0.68, 0.07, 8, 24), mat(0x9bfbff, 0x4bdcea), 0, 0.96, 0, g);
     ring.rotation.x = Math.PI / 2;
     const light = new THREE.PointLight(0x45dff5, 1.8, 13, 2);
-    light.position.set(0, 1.7, 0);
+    light.position.set(0, 1.24, 0);
     g.add(light);
     g.userData.beacon = { orb: orb, ring: ring, light: light };
   } else if (type === 'energy') {
-    const orb = mesh(sphereG(0.46, 16, 12), mat(0x78f5be, 0x2fe99a), 0, 0.9, 0, g);
-    const ring = mesh(new THREE.TorusGeometry(0.72, 0.075, 8, 28), mat(0xb7ffe0, 0x55efb4), 0, 0.9, 0, g);
+    const orb = mesh(sphereG(0.46, 16, 12), mat(0x78f5be, 0x2fe99a), 0, 0.62, 0, g);
+    const ring = mesh(new THREE.TorusGeometry(0.72, 0.075, 8, 28), mat(0xb7ffe0, 0x55efb4), 0, 0.62, 0, g);
     ring.rotation.x = Math.PI / 2;
     const light = new THREE.PointLight(0x59ffbd, 1.7, 12, 2);
     light.position.set(0, 1, 0);
@@ -198,32 +200,32 @@ function buildItemMesh(type) {
     mesh(boxG(0.22, 0.58, 0.09), mat(0xff536c, 0x7d142a), 0, 0.58, 0.45, caseGroup);
     mesh(boxG(0.58, 0.22, 0.09), mat(0xff536c, 0x7d142a), 0, 0.58, 0.45, caseGroup);
     const glow = new THREE.PointLight(0xff6078, 1.1, 7, 2);
-    glow.position.set(0, 1.0, 0);
+    glow.position.set(0, 0.72, 0);
     g.add(glow);
     g.userData.medkit = { caseGroup: caseGroup, glow: glow };
   } else if (type === 'star') {
-    const crystal = mesh(new THREE.OctahedronGeometry(0.58, 0), mat(0xffdf62, 0x8b5c08), 0, 1.0, 0, g);
-    const ring = mesh(new THREE.TorusGeometry(0.78, 0.055, 7, 28), mat(0xfff0a2, 0x99701b), 0, 1.0, 0, g);
+    const crystal = mesh(new THREE.OctahedronGeometry(0.58, 0), mat(0xffdf62, 0x8b5c08), 0, 0.64, 0, g);
+    const ring = mesh(new THREE.TorusGeometry(0.78, 0.055, 7, 28), mat(0xfff0a2, 0x99701b), 0, 0.64, 0, g);
     ring.rotation.x = Math.PI / 2;
     const glow = new THREE.PointLight(0xffd75e, 1.35, 9, 2);
-    glow.position.set(0, 1, 0);
+    glow.position.set(0, 0.72, 0);
     g.add(glow);
     g.userData.star = { crystal: crystal, ring: ring, glow: glow };
   } else if (type === 'speed') {
-    const orb = mesh(sphereG(0.43, 16, 12), mat(0x5de5ff, 0x1b8baa), 0, 0.95, 0, g);
-    const ring = mesh(new THREE.TorusGeometry(0.7, 0.07, 8, 28), mat(0xb6f8ff, 0x45cce8), 0, 0.95, 0, g);
+    const orb = mesh(sphereG(0.43, 16, 12), mat(0x5de5ff, 0x1b8baa), 0, 0.62, 0, g);
+    const ring = mesh(new THREE.TorusGeometry(0.7, 0.07, 8, 28), mat(0xb6f8ff, 0x45cce8), 0, 0.62, 0, g);
     ring.rotation.x = Math.PI / 2;
-    const bolt = mesh(coneG(0.25, 0.7, 4), mat(0xffffff, 0x7beeff), 0, 0.98, 0, g);
+    const bolt = mesh(coneG(0.25, 0.7, 4), mat(0xffffff, 0x7beeff), 0, 0.66, 0, g);
     bolt.rotation.z = Math.PI;
     const glow = new THREE.PointLight(0x55ddff, 1.4, 10, 2);
     glow.position.set(0, 1, 0);
     g.add(glow);
     g.userData.speed = { orb: orb, ring: ring, bolt: bolt, glow: glow };
   } else if (type === 'shield') {
-    const orb = mesh(sphereG(0.56, 14, 10), mat(0x659bff, 0x254fba), 0, 0.92, 0, g);
-    const ring = mesh(new THREE.TorusGeometry(0.82, 0.065, 8, 28), mat(0xc0d8ff, 0x4f80e8), 0, 0.92, 0, g);
+    const orb = mesh(sphereG(0.56, 14, 10), mat(0x659bff, 0x254fba), 0, 0.62, 0, g);
+    const ring = mesh(new THREE.TorusGeometry(0.82, 0.065, 8, 28), mat(0xc0d8ff, 0x4f80e8), 0, 0.62, 0, g);
     ring.rotation.x = Math.PI / 2;
-    const ring2 = mesh(new THREE.TorusGeometry(0.62, 0.045, 8, 24), mat(0x8cbaff, 0x3f68c5), 0, 0.92, 0, g);
+    const ring2 = mesh(new THREE.TorusGeometry(0.62, 0.045, 8, 24), mat(0x8cbaff, 0x3f68c5), 0, 0.62, 0, g);
     ring2.rotation.y = Math.PI / 2;
     const glow = new THREE.PointLight(0x679cff, 1.5, 11, 2);
     glow.position.set(0, 1, 0);
@@ -304,9 +306,9 @@ function animateItems(t, dt) {
     const u = item.mesh.userData;
     if (item.type === 'coin') {
       u.spin.rotation.y = t * 2.5 + item.id;
-      u.spin.position.y = 0.85 + Math.sin(t * 3 + item.id) * 0.15;
+      u.spin.position.y = 0.5 + Math.sin(t * 3 + item.id) * 0.06;
     } else if (item.type === 'jumppad') {
-      u.arrow.position.y = 1 + Math.sin(t * 4 + item.id) * 0.2;
+      u.arrow.position.y = 0.62 + Math.sin(t * 4 + item.id) * 0.07;
       u.arrow.rotation.y = t * 2;
       item.shake = Math.max(0, item.shake - dt);
       u.top.position.y = 0.28 + Math.sin(item.shake * 30) * item.shake * 0.4;
@@ -330,13 +332,13 @@ function animateItems(t, dt) {
       u.energy.ring.rotation.z = -t * 1.15 + item.id;
       u.energy.light.intensity = 1.3 + Math.sin(t * 5 + item.id) * 0.4;
     } else if (item.type === 'medkit') {
-      u.medkit.caseGroup.position.y = Math.sin(t * 2.4 + item.id) * 0.11;
+      u.medkit.caseGroup.position.y = Math.sin(t * 2.4 + item.id) * 0.03;
       u.medkit.caseGroup.rotation.y = Math.sin(t * 1.2 + item.id) * 0.12;
       u.medkit.glow.intensity = 0.9 + Math.sin(t * 4 + item.id) * 0.3;
     } else if (item.type === 'star') {
       u.star.crystal.rotation.y = t * 1.25 + item.id;
       u.star.crystal.rotation.x = Math.sin(t * 2 + item.id) * 0.16;
-      u.star.crystal.position.y = 1 + Math.sin(t * 3 + item.id) * 0.16;
+      u.star.crystal.position.y = 0.64 + Math.sin(t * 3 + item.id) * 0.06;
       u.star.ring.rotation.z = -t * 0.9;
       u.star.glow.intensity = 1.1 + Math.sin(t * 4 + item.id) * 0.35;
     } else if (item.type === 'speed') {
@@ -352,10 +354,10 @@ function animateItems(t, dt) {
       u.shield.ring2.rotation.x = -t * 1.35;
       u.shield.glow.intensity = 1.15 + Math.sin(t * 4.5 + item.id) * 0.35;
     } else if (u.rareItem) {
-      u.rareItem.position.y = 0.12 + Math.sin(t * 2.6 + item.id) * 0.14;
-      u.rareItem.rotation.y = t * 0.85 + item.id * 0.31;
-      const pulse = 1 + Math.sin(t * 3.4 + item.id) * 0.055;
-      u.rareItem.scale.setScalar(pulse);
+      u.rareItem.position.y = -0.15 + Math.sin(t * 2.6 + item.id) * 0.035;
+      u.rareItem.rotation.y = t * 0.52 + item.id * 0.31;
+      const pulse = 1 + Math.sin(t * 3.4 + item.id) * 0.035;
+      u.rareItem.scale.setScalar(0.64 * pulse);
     } else {
       item.shake = Math.max(0, item.shake - dt);
       u.box.rotation.z = Math.sin(item.shake * 35) * item.shake * 0.18;
