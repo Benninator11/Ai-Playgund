@@ -13,8 +13,10 @@ const ai = {
   equipment: 'none', coins: 0, thought: 'Erkunde die Insel...', moving: false,
   state: 'idle', timer: 1, path: [], pathIndex: 0, targetId: null, goal: null,
   cooldowns: new Map(), memory: new Map(), visitedZones: new Map(), lastZone: '',
-  preferences: { coin: 0, beacon: 0, campfire: 0, energy: 0, jumppad: 0, crate: 0 },
-  mode: 'balanced', paused: false, xp: 0, energy: 100, zoneCount: 0, decisions: 0, simTime: 0, scanTimer: 0, stuckTimer: 0, stuckX: 0, stuckZ: 0,
+  preferences: { coin: 0, beacon: 0, campfire: 0, energy: 0, jumppad: 0, crate: 0, medkit: 0, star: 0, speed: 0, shield: 0 },
+  mode: 'balanced', paused: false, xp: 0, energy: 100, health: AI_MAX_HEALTH,
+  shieldUntil: 0, shieldActive: false, speedBoostUntil: 0, heatNoticeTimer: 0,
+  zoneCount: 0, decisions: 0, simTime: 0, scanTimer: 0, stuckTimer: 0, stuckX: 0, stuckZ: 0,
   noticeTimer: 0
 };
 
@@ -70,6 +72,45 @@ function buildItemMesh(type) {
     light.position.set(0, 1, 0);
     g.add(light);
     g.userData.energy = { orb: orb, ring: ring, light: light };
+  } else if (type === 'medkit') {
+    const caseGroup = new THREE.Group();
+    g.add(caseGroup);
+    mesh(boxG(1.05, 0.62, 0.82), mat(0xe9f3f8), 0, 0.55, 0, caseGroup);
+    mesh(boxG(1.12, 0.12, 0.88), mat(0xb9d1de), 0, 0.88, 0, caseGroup);
+    mesh(boxG(0.22, 0.58, 0.09), mat(0xff536c, 0x7d142a), 0, 0.58, 0.45, caseGroup);
+    mesh(boxG(0.58, 0.22, 0.09), mat(0xff536c, 0x7d142a), 0, 0.58, 0.45, caseGroup);
+    const glow = new THREE.PointLight(0xff6078, 1.1, 7, 2);
+    glow.position.set(0, 1.0, 0);
+    g.add(glow);
+    g.userData.medkit = { caseGroup: caseGroup, glow: glow };
+  } else if (type === 'star') {
+    const crystal = mesh(new THREE.OctahedronGeometry(0.58, 0), mat(0xffdf62, 0x8b5c08), 0, 1.0, 0, g);
+    const ring = mesh(new THREE.TorusGeometry(0.78, 0.055, 7, 28), mat(0xfff0a2, 0x99701b), 0, 1.0, 0, g);
+    ring.rotation.x = Math.PI / 2;
+    const glow = new THREE.PointLight(0xffd75e, 1.35, 9, 2);
+    glow.position.set(0, 1, 0);
+    g.add(glow);
+    g.userData.star = { crystal: crystal, ring: ring, glow: glow };
+  } else if (type === 'speed') {
+    const orb = mesh(sphereG(0.43, 16, 12), mat(0x5de5ff, 0x1b8baa), 0, 0.95, 0, g);
+    const ring = mesh(new THREE.TorusGeometry(0.7, 0.07, 8, 28), mat(0xb6f8ff, 0x45cce8), 0, 0.95, 0, g);
+    ring.rotation.x = Math.PI / 2;
+    const bolt = mesh(coneG(0.25, 0.7, 4), mat(0xffffff, 0x7beeff), 0, 0.98, 0, g);
+    bolt.rotation.z = Math.PI;
+    const glow = new THREE.PointLight(0x55ddff, 1.4, 10, 2);
+    glow.position.set(0, 1, 0);
+    g.add(glow);
+    g.userData.speed = { orb: orb, ring: ring, bolt: bolt, glow: glow };
+  } else if (type === 'shield') {
+    const orb = mesh(sphereG(0.56, 14, 10), mat(0x659bff, 0x254fba), 0, 0.92, 0, g);
+    const ring = mesh(new THREE.TorusGeometry(0.82, 0.065, 8, 28), mat(0xc0d8ff, 0x4f80e8), 0, 0.92, 0, g);
+    ring.rotation.x = Math.PI / 2;
+    const ring2 = mesh(new THREE.TorusGeometry(0.62, 0.045, 8, 24), mat(0x8cbaff, 0x3f68c5), 0, 0.92, 0, g);
+    ring2.rotation.y = Math.PI / 2;
+    const glow = new THREE.PointLight(0x679cff, 1.5, 11, 2);
+    glow.position.set(0, 1, 0);
+    g.add(glow);
+    g.userData.shield = { orb: orb, ring: ring, ring2: ring2, glow: glow };
   } else {
     const box = new THREE.Group();
     g.add(box);
@@ -168,6 +209,28 @@ function animateItems(t, dt) {
       u.energy.orb.scale.setScalar(pulse);
       u.energy.ring.rotation.z = -t * 1.15 + item.id;
       u.energy.light.intensity = 1.3 + Math.sin(t * 5 + item.id) * 0.4;
+    } else if (item.type === 'medkit') {
+      u.medkit.caseGroup.position.y = Math.sin(t * 2.4 + item.id) * 0.11;
+      u.medkit.caseGroup.rotation.y = Math.sin(t * 1.2 + item.id) * 0.12;
+      u.medkit.glow.intensity = 0.9 + Math.sin(t * 4 + item.id) * 0.3;
+    } else if (item.type === 'star') {
+      u.star.crystal.rotation.y = t * 1.25 + item.id;
+      u.star.crystal.rotation.x = Math.sin(t * 2 + item.id) * 0.16;
+      u.star.crystal.position.y = 1 + Math.sin(t * 3 + item.id) * 0.16;
+      u.star.ring.rotation.z = -t * 0.9;
+      u.star.glow.intensity = 1.1 + Math.sin(t * 4 + item.id) * 0.35;
+    } else if (item.type === 'speed') {
+      const pulse = 1 + Math.sin(t * 5 + item.id) * 0.13;
+      u.speed.orb.scale.setScalar(pulse);
+      u.speed.ring.rotation.z = t * 1.45 + item.id;
+      u.speed.bolt.rotation.y = t * 2.2;
+      u.speed.glow.intensity = 1.1 + Math.sin(t * 6 + item.id) * 0.35;
+    } else if (item.type === 'shield') {
+      const pulse = 1 + Math.sin(t * 3.5 + item.id) * 0.1;
+      u.shield.orb.scale.setScalar(pulse);
+      u.shield.ring.rotation.z = t * 1.15 + item.id;
+      u.shield.ring2.rotation.x = -t * 1.35;
+      u.shield.glow.intensity = 1.15 + Math.sin(t * 4.5 + item.id) * 0.35;
     } else {
       item.shake = Math.max(0, item.shake - dt);
       u.box.rotation.z = Math.sin(item.shake * 35) * item.shake * 0.18;
