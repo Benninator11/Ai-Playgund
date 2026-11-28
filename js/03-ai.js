@@ -277,11 +277,101 @@ const SEEK_TEXT = {
 };
 
 const ITEM_UTILITY = {
-  balanced: { coin: 1.6, jumppad: 1.2, campfire: 1.35, crate: 0.85, beacon: 1.75, medkit: 2.0, star: 1.45, speed: 1.15, shield: 1.3 },
-  explorer: { coin: 1.0, jumppad: 1.45, campfire: 1.0, crate: 0.8, beacon: 2.8, medkit: 1.8, star: 1.8, speed: 1.4, shield: 1.2 },
-  collector: { coin: 3.2, jumppad: 0.8, campfire: 1.1, crate: 0.55, beacon: 1.0, energy: 1.35, medkit: 2.1, star: 2.3, speed: 1.0, shield: 0.9 },
-  curious: { coin: 1.2, jumppad: 1.6, campfire: 1.1, crate: 1.2, beacon: 2.4, energy: 1.8, medkit: 2.0, star: 2.1, speed: 1.5, shield: 1.5 }
+  balanced: { coin: 1.6, jumppad: 1.2, campfire: 1.35, crate: 0.85, beacon: 1.75, energy: 1.4, medkit: 2.0, star: 1.45, speed: 1.15, shield: 1.3 },
+  explorer: { coin: 1.0, jumppad: 1.45, campfire: 1.0, crate: 0.8, beacon: 2.8, energy: 1.35, medkit: 1.8, star: 1.8, speed: 1.4, shield: 1.2 },
+  collector: { coin: 3.2, jumppad: 0.8, campfire: 1.1, crate: 0.55, beacon: 1.0, energy: 1.5, medkit: 2.1, star: 2.3, speed: 1.0, shield: 0.9 },
+  curious: { coin: 1.2, jumppad: 1.6, campfire: 1.1, crate: 1.2, beacon: 2.4, energy: 2.0, medkit: 2.0, star: 2.1, speed: 1.5, shield: 1.5 }
 };
+
+const ITEM_BASE_VALUE = {
+  coin: 1.8, jumppad: 1.0, campfire: 1.4, crate: 0.5, beacon: 2.8,
+  energy: 2.5, medkit: 2.7, star: 2.9, speed: 1.3, shield: 1.7
+};
+
+/* Bewertet jedes Ziel nach Nutzen, Dringlichkeit, Lernerfahrung, Entfernung und Risiko. */
+function scoreItemTarget(item) {
+  const distance = dist2d(ai.x, ai.z, item.x, item.z);
+  if (distance > DETECT_R + 24) return -Infinity;
+  if (item.type === 'medkit' && ai.health >= 96) return -Infinity;
+  if (item.type === 'energy' && ai.energy >= 94) return -Infinity;
+  if (item.type === 'campfire' && ai.energy >= 94) return -Infinity;
+  if (item.type === 'speed' && ai.speedBoostUntil > ai.simTime) return -Infinity;
+  if (item.type === 'shield' && ai.shieldUntil > ai.simTime) return -Infinity;
+
+  const weights = ITEM_UTILITY[ai.mode] || ITEM_UTILITY.balanced;
+  const memory = ai.memory.get(item.id) || { visits: 0, lastVisit: 0 };
+  const novelty = memory.visits > 0
+    ? Math.min(2.1, Math.max(0, ai.simTime - memory.lastVisit) * 0.02)
+    : 1.25;
+  const repeatPenalty = Math.min(3.5, memory.visits * 1.05);
+  const learnedInterest = clamp(ai.preferences[item.type] || 0, -3, 5) * 0.55;
+  const healthNeed = item.type === 'medkit' ? Math.max(0, AI_MAX_HEALTH - ai.health) * 0.18 : 0;
+  const energyNeed = (item.type === 'energy' || item.type === 'campfire')
+    ? Math.max(0, 70 - ai.energy) * 0.18 : 0;
+
+  const nearestHazard = AI_HAZARDS.reduce((best, zone) =>
+    Math.min(best, dist2d(ai.x, ai.z, zone.x, zone.z)), Infinity);
+  const shieldNeed = item.type === 'shield' && !ai.shieldActive && nearestHazard < 38
+    ? (38 - nearestHazard) * 0.16 + 2.2 : 0;
+
+  let hazardPenalty = 0;
+  if (!ai.shieldActive) {
+    AI_HAZARDS.forEach(zone => {
+      const targetDistance = dist2d(item.x, item.z, zone.x, zone.z);
+      if (targetDistance < zone.radius + 3) {
+        hazardPenalty += 20 + (zone.radius + 3 - targetDistance) * 1.8;
+      } else if (targetDistance < zone.radius + 14) {
+        hazardPenalty += (zone.radius + 14 - targetDistance) * 0.34;
+      }
+    });
+  }
+
+  return (weights[item.type] || 1) * 1.65
+    + (ITEM_BASE_VALUE[item.type] || 1)
+    + novelty + learnedInterest + healthNeed + energyNeed + shieldNeed
+    - repeatPenalty - distance * 0.045 - hazardPenalty;
+}
+
+function scanForItems(allowReplace, survivalOnly) {
+  const currentItem = allowReplace && ai.targetId !== null ? items.get(ai.targetId) : null;
+  const currentScore = currentItem ? scoreItemTarget(currentItem) : -Infinity;
+  const candidates = [];
+
+  for (const it of items.values()) {
+    if (it.id === ai.targetId) continue;
+    if (survivalOnly && !['energy', 'campfire', 'medkit'].includes(it.type)) continue;
+    if ((ai.cooldowns.get(it.id) || 0) > ai.simTime) continue;
+    const utility = scoreItemTarget(it);
+    if (!Number.isFinite(utility)) continue;
+    candidates.push({ item: it, utility: utility });
+  }
+
+  candidates.sort((a, b) => b.utility - a.utility);
+  if (allowReplace && currentItem && candidates.length &&
+      candidates[0].utility < currentScore + 3.2) return false;
+  if (allowReplace && currentItem && !candidates.length) return false;
+
+  for (const candidate of candidates) {
+    const it = candidate.item;
+    if (setPath(it.x, it.z, it.id)) {
+      ai.state = 'seek';
+      ai.targetId = it.id;
+      ai.decisions++;
+      if (it.type === 'medkit' && ai.health < 55) {
+        think('Meine Gesundheit ist niedrig. Ich brauche dringend das Medkit!');
+      } else if ((it.type === 'energy' || it.type === 'campfire') && ai.energy < 30) {
+        think('Mein Akku ist fast leer. Ich suche dringend Energie.');
+      } else if (it.type === 'shield' && !ai.shieldActive) {
+        think('Ein Schild wäre bei den Gefahren in der Nähe sehr nützlich.');
+      } else {
+        think(SEEK_TEXT[it.type] || 'Das möchte ich mir ansehen.');
+      }
+      return true;
+    }
+    ai.cooldowns.set(it.id, ai.simTime + 14);
+  }
+  return false;
+}
 
 function scanForItems() {
   const weights = ITEM_UTILITY[ai.mode] || ITEM_UTILITY.balanced;
@@ -589,14 +679,24 @@ function updateAI(dt) {
   }
   ai.heatNoticeTimer = Math.max(0, ai.heatNoticeTimer - dt);
   updateAIHealth(dt);
-  if (ai.energy <= 8 && !['jump', 'warm', 'rest'].includes(ai.state)) {
-    ai.path = [];
-    ai.goal = null;
-    ai.targetId = null;
-    ai.state = 'rest';
-    ai.timer = 7;
-    ai.moving = false;
-    think('Akku fast leer. Ich lade kurz auf.');
+  const activeTarget = ai.targetId === null ? null : items.get(ai.targetId);
+  const headingForRecharge = activeTarget && ['energy', 'campfire', 'medkit'].includes(activeTarget.type);
+  if (ai.energy <= 8 && !['jump', 'warm', 'rest'].includes(ai.state) && !headingForRecharge) {
+    const foundSurvivalItem = scanForItems(false, true);
+    const survivalTarget = ai.targetId === null ? null : items.get(ai.targetId);
+    if (!foundSurvivalItem || !survivalTarget ||
+        !['energy', 'campfire', 'medkit'].includes(survivalTarget.type)) {
+      ai.path = [];
+      ai.goal = null;
+      ai.targetId = null;
+      ai.state = 'rest';
+      ai.timer = 7;
+      ai.moving = false;
+      think('Akku fast leer. Ich suche zuerst nach einer Ladestation und ruhe mich nur aus, wenn keine erreichbar ist.');
+    } else {
+      ai.scanTimer = 1.2;
+      think('Akku fast leer. Ich suche dringend Energie!');
+    }
   }
 
   if (ai.state === 'jump') {
@@ -697,9 +797,11 @@ function updateAI(dt) {
     } else {
       ai.scanTimer -= dt;
       let found = false;
-      if (ai.state === 'explore' && ai.scanTimer <= 0) {
-        ai.scanTimer = 0.4;
-        found = scanForItems();
+      const canSearchSafely = !ai.currentHazard;
+      if (canSearchSafely && ai.scanTimer <= 0) {
+        const wasSeeking = ai.state === 'seek';
+        ai.scanTimer = wasSeeking ? 1.15 : 0.5;
+        found = scanForItems(wasSeeking, false);
       }
       if (!found) followPath(dt);
       if (ai.path.length && ai.pathIndex >= ai.path.length) {
