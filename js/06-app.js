@@ -33,6 +33,7 @@ function updateOverlays() {
     }
     placeOverlay(d.label, d.group.position.x, d.group.position.y + 0.85, d.group.position.z);
   });
+  updateSocialAIOverlays();
 }
 
 function updateDrones(t, dt) {
@@ -177,6 +178,7 @@ function drawMiniMap(dt) {
     ctx.beginPath(); ctx.arc(player.x,player.y,size*.014,0,Math.PI*2);
     ctx.fillStyle='#ffffff'; ctx.fill();
   }
+  drawSocialAIMap(ctx, point, size);
   ctx.restore();
   ctx.beginPath();
   ctx.arc(center,center,size*.47,0,Math.PI*2);
@@ -259,6 +261,26 @@ function updateAIStats() {
       ? eventStatus.progress + ' / ' + eventStatus.target
       : eventStatus.state === 'success' ? eventStatus.completed + ' Events geschafft' : '';
   }
+
+  const socialStatus = getSocialAIHudStatus();
+  const socialHeading = document.getElementById('socialAIHeading');
+  const socialText = document.getElementById('socialAIStatus');
+  const socialNames = document.getElementById('socialAIList');
+  if (socialHeading) socialHeading.textContent = socialStatus.count + ' KI-Bewohner · ' + socialStatus.active + ' Gespräche';
+  if (socialText) socialText.textContent = socialStatus.text;
+  if (socialNames) socialNames.textContent = socialStatus.names;
+
+  const longStatus = getLongPlayStatus();
+  const longRank = document.getElementById('longPlayRank');
+  const longTime = document.getElementById('longPlayTime');
+  const longStats = document.getElementById('longPlayStats');
+  const longGoal = document.getElementById('longPlayGoal');
+  if (longRank) longRank.textContent = longStatus.rank;
+  if (longTime) longTime.textContent = longStatus.timeText;
+  if (longStats) longStats.textContent =
+    'Gespräche ' + longStatus.conversations + ' · Events ' + longStatus.events +
+    ' · Gebiete ' + longStatus.regions + ' · seltene Funde ' + longStatus.rareFinds;
+  if (longGoal) longGoal.textContent = longStatus.nextText;
 }
 
 /* ===================== Hauptschleifen ===================== */
@@ -273,6 +295,7 @@ function advanceSimulation() {
     updateAI(step);
     tickWorldItemSpawns(step);
     tickIslandEvent(step);
+    tickSocialAIs(step);
     elapsed -= step;
   }
 }
@@ -355,6 +378,7 @@ function frame() {
   advanceSimulation();
   if (net.mode === 'client') interpolateClientAI(dt);
   animateRobot(elapsedTime, dt);
+  animateSocialAIs(elapsedTime, dt);
   animateItems(elapsedTime, dt);
   updateParticles(dt);
   updateOcean(elapsedTime);
