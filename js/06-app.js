@@ -123,7 +123,13 @@ function drawMiniMap(dt) {
     const p = point(item.x,item.z);
     ctx.beginPath();
     ctx.arc(p.x,p.y,item.type === 'beacon' ? size*.024 : size*.014,0,Math.PI*2);
-    ctx.fillStyle = item.type === 'coin' ? '#ffd34f' : item.type === 'beacon' ? '#78f5ff' : item.type === 'energy' ? '#73ffc5' : '#f5a66b';
+    ctx.fillStyle = item.type === 'coin' ? '#ffd34f' :
+      item.type === 'beacon' ? '#78f5ff' :
+      item.type === 'energy' ? '#73ffc5' :
+      item.type === 'medkit' ? '#ff6b85' :
+      item.type === 'star' ? '#ffe16b' :
+      item.type === 'speed' ? '#5de5ff' :
+      item.type === 'shield' ? '#83aaff' : '#f5a66b';
     ctx.fill();
   });
   if (ai.path && ai.path.length) {
@@ -168,6 +174,19 @@ function drawMiniMap(dt) {
 /* ===================== KI-Status ===================== */
 function updateAIStats() {
   if (!ui.aiStats) return;
+  const health = clamp(ai.health, 0, AI_MAX_HEALTH);
+  const healthPercent = Math.round((health / AI_MAX_HEALTH) * 100);
+  const healthFill = document.getElementById('aiHealthFill');
+  const healthText = document.getElementById('aiHealthText');
+  const shieldStatus = document.getElementById('aiShieldStatus');
+  if (healthFill) {
+    healthFill.style.width = healthPercent + '%';
+    healthFill.classList.toggle('is-warning', healthPercent <= 60 && healthPercent > 30);
+    healthFill.classList.toggle('is-critical', healthPercent <= 30);
+    healthFill.setAttribute('aria-valuenow', String(Math.round(health)));
+  }
+  if (healthText) healthText.textContent = Math.round(health) + ' / ' + AI_MAX_HEALTH + ' HP';
+  if (shieldStatus) shieldStatus.textContent = ai.shieldActive ? '🛡 Schild aktiv' : '';
   const level = Math.floor(ai.xp / 25) + 1;
   const names = { balanced: 'Ausgeglichen', explorer: 'Entdecker', collector: 'Sammler', curious: 'Neugierig' };
   const state = ai.paused ? 'Pausiert' : ai.state === 'rest' ? 'Lädt auf' : ai.moving ? 'Unterwegs' : 'Beobachtet';
