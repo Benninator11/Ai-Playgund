@@ -17,6 +17,7 @@ const ai = {
   mode: 'balanced', paused: false, xp: 0, energy: 100, health: AI_MAX_HEALTH,
   shieldUntil: 0, shieldActive: false, speedBoostUntil: 0, heatNoticeTimer: 0,
   currentHazard: '', hazardEscapeTimer: 0,
+  buildingVisits: new Map(), currentBuildingId: '',
   zoneCount: 0, decisions: 0, simTime: 0, scanTimer: 0, stuckTimer: 0, stuckX: 0, stuckZ: 0,
   noticeTimer: 0
 };
